@@ -60,7 +60,7 @@ frontend/
   js/harmonics.js  harmonics spectrum and trend view
 data/energy.db     dashboard database (created by the import, not shared)
 benchmark.py,      separate tool: compares Sciebo access via WebDAV and the
-dashboard.py       sync client (Streamlit app); not needed for the dashboard
+dashboard.py       sync client (Streamlit app); dashboard for the result of benchmark.py 
 ```
 
 ## Data
@@ -93,11 +93,6 @@ All endpoints return JSON. Days are `YYYY-MM-DD`; timestamps are Unix seconds.
 | `GET /api/harmonics?meter=…&kind=u&day=…` | all harmonics of one day (10-minute values) |
 
 Interactive API documentation is at <http://127.0.0.1:8000/docs>.
-
-## Changing the dashboard
-
-- **Adding a measurement:** add it to `MEASUREMENTS` in `frontend/js/dashboard.js`. Map each line (L1, L2, L3, N, Total) to a parameter name from `/api/parameters`. Lines the meter doesn't measure are shown greyed out.
-- **After changing a frontend file:** raise the `?v=` number in `index.html`, so browsers load the new version instead of a cached one.
 
 ## Troubleshooting
 
