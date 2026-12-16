@@ -195,6 +195,7 @@ docker run hello-world         # "Hello from Docker!"
 ```
 .
 ├── docs/                    📚 plans, meeting minutes, poster, setup guide
+├── energy-dashboard/        📊 prototype dashboard (FastAPI + Chart.js) on the lab data, see its README
 ├── README.md                📖 this page
 ├── requirements.txt         📦 Python packages we use
 ├── requirements-lock.txt    🔒 exact versions, for identical setups

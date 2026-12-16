@@ -1,0 +1,494 @@
+/* ==========================================
+   Energy dashboard styles
+   Sections follow the page from top to bottom;
+   responsive rules are collected at the end.
+   ========================================== */
+
+:root {
+    --navy: #142b4a;
+    --blue: #2878c8;
+    --blue-light: #edf4fb;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --text-faint: #94a3b8;
+    --border: #d5deea;
+    --background: #f3f6fa;
+    --card: white;
+    --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    --ok: #22c55e;
+    --warning: #f59e0b;
+    --error: #ef4444;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--background);
+    color: var(--text);
+}
+
+[hidden] {
+    display: none !important;
+}
+
+
+/* ---------- Header ---------- */
+
+.header {
+    background: var(--navy);
+    color: white;
+    padding: 24px 5%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.header h1 {
+    font-size: 25px;
+    font-weight: 600;
+}
+
+.header p {
+    color: #b8c8dc;
+    margin-top: 5px;
+}
+
+/* Data status: green = up to date, orange = importing, red = problem */
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14px;
+}
+
+.status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ok);
+}
+
+.status.importing .status-dot {
+    background: var(--warning);
+    animation: status-pulse 1.2s ease-in-out infinite;
+}
+
+.status.error .status-dot,
+.status.offline .status-dot {
+    background: var(--error);
+}
+
+@keyframes status-pulse {
+    50% { opacity: 0.3; }
+}
+
+
+/* ---------- Layout and cards ---------- */
+
+.container {
+    max-width: 1500px;
+    margin: auto;
+    padding: 35px 5%;
+}
+
+.kpi-card,
+.day-navigation,
+.chart-card {
+    background: var(--card);
+    border-radius: 12px;
+    box-shadow: var(--card-shadow);
+}
+
+footer {
+    margin-top: 30px;
+    color: var(--text-faint);
+    font-size: 12px;
+    text-align: center;
+}
+
+
+/* ---------- Page heading and selection ---------- */
+
+.page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 30px;
+    margin-bottom: 25px;
+}
+
+.page-heading h2 {
+    font-size: 25px;
+}
+
+.page-heading p {
+    color: var(--text-muted);
+    margin-top: 6px;
+}
+
+.selection {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(170px, 1fr));
+    gap: 16px;
+    flex: 0 1 760px;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.control-group label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+select {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: white;
+    font-size: 0.95rem;
+    color: var(--text);
+}
+
+.control-group select {
+    width: 100%;
+}
+
+
+/* ---------- KPI cards ---------- */
+
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.kpi-card {
+    padding: 22px;
+}
+
+.kpi-label {
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+.kpi-value {
+    font-size: 27px;
+    margin: 13px 0 8px;
+    color: var(--navy);
+    overflow-wrap: anywhere;
+}
+
+.kpi-series {
+    font-size: 12px;
+    color: var(--text-faint);
+}
+
+
+/* ---------- Day navigation ---------- */
+
+.day-navigation {
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.day-navigation-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+.day-navigation-header h2 {
+    font-size: 18px;
+}
+
+.day-arrows {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    font-weight: 600;
+}
+
+.nav-button {
+    border: 1px solid #dce2e8;
+    background: white;
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.nav-button:hover:not(:disabled) {
+    background: var(--blue-light);
+}
+
+.nav-button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.day-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.day-button {
+    padding: 10px 18px;
+    border: 1px solid #dce2e8;
+    background: #f7f9fb;
+    border-radius: 8px;
+    cursor: pointer;
+    min-width: 90px;
+}
+
+.day-button:hover {
+    background: var(--blue-light);
+}
+
+.day-button.active {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: white;
+}
+
+.day-button .weekday {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.day-button .date {
+    display: block;
+    font-weight: 600;
+}
+
+
+/* ---------- Chart ---------- */
+
+.chart-card {
+    padding: 25px;
+}
+
+.chart-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+.chart-heading h3 {
+    font-size: 18px;
+}
+
+.chart-heading p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 5px;
+}
+
+.chart-tools {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.unit-label {
+    background: #eaf1fa;
+    color: #24558a;
+    padding: 7px 13px;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.chart-container {
+    position: relative;
+    height: 400px;
+    width: 100%;
+}
+
+.chart-status {
+    color: var(--text-muted);
+    font-size: 13px;
+    margin-top: 15px;
+}
+
+
+/* ---------- Line toggles (L1, L2, L3, N, Total) ---------- */
+
+.series-toggles {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.series-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: white;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+}
+
+.series-toggle:hover:not(:disabled) {
+    background: var(--blue-light);
+}
+
+/* Colour of the line, set per button in JavaScript */
+.series-toggle .swatch {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--series-color);
+}
+
+.series-toggle.off {
+    color: var(--text-faint);
+    background: #f7f9fb;
+}
+
+.series-toggle.off .swatch {
+    background: #cbd5e1;
+}
+
+.series-toggle:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    text-decoration: line-through;
+}
+
+
+/* ---------- Harmonics controls ---------- */
+
+.harmonics-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: -8px 0 18px;
+}
+
+.harmonics-controls select {
+    padding: 7px 12px;
+    font-size: 13px;
+}
+
+.segmented {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.segmented button {
+    border: none;
+    background: white;
+    padding: 7px 14px;
+    font-size: 13px;
+    color: #475569;
+    cursor: pointer;
+}
+
+.segmented button + button {
+    border-left: 1px solid var(--border);
+}
+
+.segmented button:hover {
+    background: var(--blue-light);
+}
+
+.segmented button.active {
+    background: var(--blue);
+    color: white;
+}
+
+.time-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.time-picker input[type="range"] {
+    width: 220px;
+    accent-color: var(--blue);
+}
+
+.time-picker span {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    min-width: 44px;
+}
+
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+    .page-heading {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .selection {
+        flex-basis: auto;
+    }
+}
+
+@media (max-width: 900px) {
+    .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 700px) {
+    .selection {
+        grid-template-columns: 1fr;
+    }
+
+    .chart-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+    }
+
+    .chart-tools {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 600px) {
+    .header,
+    .day-navigation-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+    }
+
+    .kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .chart-container {
+        height: 300px;
+    }
+}

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Energy Management Dashboard</title>
+
+    <!-- Raise ?v= after changing a file, so browsers load the new version -->
+    <link rel="stylesheet" href="/static/css/style.css?v=7">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+
+    <!-- harmonics.js first: dashboard.js uses its functions -->
+    <script src="/static/js/harmonics.js?v=7" defer></script>
+    <script src="/static/js/dashboard.js?v=7" defer></script>
+</head>
+
+<body>
+
+<header class="header">
+    <div>
+        <h1>Energy Management</h1>
+        <p>Campus Power Monitoring</p>
+    </div>
+
+    <div class="status" id="dataStatus">
+        <span class="status-dot"></span>
+        <span id="dataStatusText">Connecting...</span>
+    </div>
+</header>
+
+<main class="container">
+
+    <!-- Selection: meter, category, measurement -->
+    <section class="page-heading">
+        <div>
+            <h2>Measurements</h2>
+            <p>Phase-resolved overview of the selected measurement</p>
+        </div>
+
+        <div class="selection">
+            <div class="control-group">
+                <label for="meterSelect">Measurement point</label>
+                <select id="meterSelect">
+                    <option value="">Loading meters...</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="categorySelect">Measurement category</label>
+                <select id="categorySelect">
+                    <option value="all">All categories</option>
+                    <option value="power" selected>Power</option>
+                    <option value="current">Current</option>
+                    <option value="voltage">Voltage</option>
+                    <option value="power_quality">Power Quality</option>
+                    <option value="energy">Energy</option>
+                    <option value="network">Network parameters</option>
+                    <option value="harmonics">Harmonics</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="measurementSelect">Measurement</label>
+                <select id="measurementSelect">
+                    <option value="">Select measurement</option>
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <!-- KPI cards; labels and values are set by setKpis() in dashboard.js -->
+    <section class="kpi-grid">
+        <div class="kpi-card">
+            <p class="kpi-label">Latest value</p>
+            <h2 class="kpi-value">--</h2>
+            <span class="kpi-series">Last measurement</span>
+        </div>
+
+        <div class="kpi-card">
+            <p class="kpi-label">Average</p>
+            <h2 class="kpi-value">--</h2>
+            <span class="kpi-series">Selected day</span>
+        </div>
+
+        <div class="kpi-card">
+            <p class="kpi-label">Maximum</p>
+            <h2 class="kpi-value">--</h2>
+            <span class="kpi-series">Selected day</span>
+        </div>
+
+        <div class="kpi-card">
+            <p class="kpi-label">Measurements</p>
+            <h2 class="kpi-value">--</h2>
+            <span class="kpi-series">Data points</span>
+        </div>
+    </section>
+
+    <!-- Day selection -->
+    <section class="day-navigation">
+        <div class="day-navigation-header">
+            <h2>Select Day</h2>
+
+            <div class="day-arrows">
+                <button id="previousDay" class="nav-button" aria-label="Previous day">&#10094;</button>
+                <span id="selectedDayLabel">Loading...</span>
+                <button id="nextDay" class="nav-button" aria-label="Next day">&#10095;</button>
+            </div>
+        </div>
+
+        <div id="dayButtons" class="day-buttons"></div>
+    </section>
+
+    <!-- Chart -->
+    <section class="chart-card">
+        <div class="chart-heading">
+            <div>
+                <h3 id="chartTitle">Active power</h3>
+                <p id="chartSubtitle">Use the buttons to show or hide lines</p>
+            </div>
+
+            <div class="chart-tools">
+                <div id="seriesToggles" class="series-toggles"></div>
+                <span id="unitLabel" class="unit-label">--</span>
+            </div>
+        </div>
+
+        <!-- Only shown for harmonics -->
+        <div id="harmonicsControls" class="harmonics-controls" hidden>
+            <div id="harmonicsViewGroup" class="segmented" role="group" aria-label="Values shown">
+                <button type="button" data-view="avg" class="active">Daily average</button>
+                <button type="button" data-view="max">Daily maximum</button>
+                <button type="button" data-view="time">At time</button>
+            </div>
+
+            <div id="harmonicsTimePicker" class="time-picker" hidden>
+                <input type="range" id="harmonicsTime" min="0" max="143" step="1" value="0"
+                       aria-label="Time of day">
+                <span id="harmonicsTimeLabel">--:--</span>
+            </div>
+
+            <select id="harmonicsScale" aria-label="Scale">
+                <option value="pct">% of fundamental</option>
+                <option value="abs">Absolute (V / A)</option>
+            </select>
+
+            <select id="harmonicsRange" aria-label="Orders shown">
+                <option value="25">Orders 2–25</option>
+                <option value="40">Orders 2–40</option>
+                <option value="64">Orders 2–64</option>
+            </select>
+
+            <button type="button" id="harmonicsBack" class="nav-button" hidden>
+                &#10094; Back to spectrum
+            </button>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="chartCanvas"></canvas>
+        </div>
+
+        <div id="chartStatus" class="chart-status">Loading measurements...</div>
+    </section>
+
+    <footer>
+        Energy Management Dashboard | Campus Power Quality
+    </footer>
+
+</main>
+
+</body>
+</html>
