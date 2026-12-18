@@ -6,14 +6,26 @@
 
     <title>Energy Management Dashboard</title>
 
+    <!-- Apply the saved (or the system's) colour theme before the page is drawn -->
+    <script>
+        (function () {
+            let theme = null;
+            try { theme = localStorage.getItem("theme"); } catch (e) {}
+            if (theme !== "light" && theme !== "dark") {
+                theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
+
     <!-- Raise ?v= after changing a file, so browsers load the new version -->
-    <link rel="stylesheet" href="/static/css/style.css?v=7">
+    <link rel="stylesheet" href="/static/css/style.css?v=8">
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 
     <!-- harmonics.js first: dashboard.js uses its functions -->
-    <script src="/static/js/harmonics.js?v=7" defer></script>
-    <script src="/static/js/dashboard.js?v=7" defer></script>
+    <script src="/static/js/harmonics.js?v=8" defer></script>
+    <script src="/static/js/dashboard.js?v=8" defer></script>
 </head>
 
 <body>
@@ -24,9 +36,16 @@
         <p>Campus Power Monitoring</p>
     </div>
 
-    <div class="status" id="dataStatus">
-        <span class="status-dot"></span>
-        <span id="dataStatusText">Connecting...</span>
+    <div class="header-tools">
+        <div class="status" id="dataStatus">
+            <span class="status-dot"></span>
+            <span id="dataStatusText">Connecting...</span>
+        </div>
+
+        <button type="button" id="themeToggle" class="theme-toggle">
+            <span class="theme-toggle-icon" aria-hidden="true"></span>
+            <span class="theme-toggle-text"></span>
+        </button>
     </div>
 </header>
 

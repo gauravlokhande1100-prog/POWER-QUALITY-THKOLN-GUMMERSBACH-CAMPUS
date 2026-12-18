@@ -482,8 +482,8 @@ function updateChart(dailySeries) {
                 const value = byTime.get(ts);
                 return Number.isFinite(value) ? value : null;
             }),
-            borderColor: series.color,
-            backgroundColor: series.color,
+            borderColor: SERIES_STYLE[series.key].color,
+            backgroundColor: SERIES_STYLE[series.key].color,
             borderWidth: isTotal ? 2.5 : 1.5,
             pointRadius: 0,
             pointHoverRadius: 4,
@@ -846,6 +846,81 @@ async function checkForUpdates() {
 
 
 // ==========================================
+// Light / dark theme
+// ==========================================
+// The theme is set on <html data-theme="..."> (already in index.html before
+// the page is drawn). Page colours come from style.css; chart colours are read
+// from its CSS variables here, because Chart.js draws on a canvas.
+
+const themeMedia = window.matchMedia("(prefers-color-scheme: dark)");
+
+
+function currentTheme() {
+    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+
+function cssVariable(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+
+function applyChartTheme() {
+    Chart.defaults.color = cssVariable("--chart-text");
+    Chart.defaults.borderColor = cssVariable("--chart-grid");
+    SERIES_STYLE.Total.color = cssVariable("--total-line");
+}
+
+
+function updateThemeButton() {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    const button = document.getElementById("themeToggle");
+
+    button.querySelector(".theme-toggle-icon").textContent = next === "dark" ? "\u263E" : "\u2600";
+    button.querySelector(".theme-toggle-text").textContent = next === "dark" ? "Dark mode" : "Light mode";
+    button.setAttribute("aria-label", `Switch to ${next} mode`);
+}
+
+
+// Redraw the current chart and line buttons in the new colours
+function redrawForTheme() {
+    renderSeriesToggles();
+
+    if (isHarmonicsMeasurement(findMeasurement(selectedMeasurementId))) {
+        renderHarmonics();
+    } else if (measurementChart) {
+        updateChart(loadedSeries);
+    }
+}
+
+
+function setTheme(theme, remember) {
+    document.documentElement.dataset.theme = theme;
+
+    if (remember) {
+        try { localStorage.setItem("theme", theme); } catch (error) { /* private mode */ }
+    }
+
+    applyChartTheme();
+    updateThemeButton();
+    redrawForTheme();
+}
+
+
+document.getElementById("themeToggle").addEventListener("click", () => {
+    setTheme(currentTheme() === "dark" ? "light" : "dark", true);
+});
+
+// Follow the operating system's setting until a theme was picked here
+themeMedia.addEventListener("change", event => {
+    let saved = null;
+    try { saved = localStorage.getItem("theme"); } catch (error) { /* private mode */ }
+
+    if (!saved) setTheme(event.matches ? "dark" : "light", false);
+});
+
+
+// ==========================================
 // Events
 // ==========================================
 
@@ -875,6 +950,8 @@ document.addEventListener("visibilitychange", () => {
 
 
 // Initialize dashboard
+applyChartTheme();
+updateThemeButton();
 loadMeters();
 checkForUpdates();
 setInterval(checkForUpdates, STATUS_CHECK_MS);

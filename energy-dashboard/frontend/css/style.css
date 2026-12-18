@@ -4,20 +4,57 @@
    responsive rules are collected at the end.
    ========================================== */
 
+/* Light theme (default). The dark theme below overrides the same variables;
+   the chart colours (--chart-*, --total-line) are read by dashboard.js. */
 :root {
-    --navy: #142b4a;
+    color-scheme: light;
+    --header: #142b4a;
+    --strong: #142b4a;
     --blue: #2878c8;
-    --blue-light: #edf4fb;
+    --hover: #edf4fb;
     --text: #1e293b;
+    --text-label: #475569;
     --text-muted: #64748b;
     --text-faint: #94a3b8;
     --border: #d5deea;
     --background: #f3f6fa;
     --card: white;
     --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    --control: white;
+    --control-subtle: #f7f9fb;
+    --unit-background: #eaf1fa;
+    --unit-text: #24558a;
+    --swatch-off: #cbd5e1;
+    --chart-text: #64748b;
+    --chart-grid: rgba(0, 0, 0, 0.08);
+    --total-line: #142b4a;
     --ok: #22c55e;
     --warning: #f59e0b;
     --error: #ef4444;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --header: #0d1726;
+    --strong: #e6edf5;
+    --blue: #3a8ee0;
+    --hover: #1f3550;
+    --text: #e2e8f0;
+    --text-label: #a9b6c8;
+    --text-muted: #94a3b8;
+    --text-faint: #64748b;
+    --border: #2a3a50;
+    --background: #0b1220;
+    --card: #151f2e;
+    --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    --control: #1c2838;
+    --control-subtle: #111a27;
+    --unit-background: #1f3550;
+    --unit-text: #9cc5f0;
+    --swatch-off: #475569;
+    --chart-text: #a9b6c8;
+    --chart-grid: rgba(255, 255, 255, 0.08);
+    --total-line: #e2e8f0;
 }
 
 * {
@@ -40,7 +77,7 @@ body {
 /* ---------- Header ---------- */
 
 .header {
-    background: var(--navy);
+    background: var(--header);
     color: white;
     padding: 24px 5%;
     display: flex;
@@ -56,6 +93,36 @@ body {
 .header p {
     color: #b8c8dc;
     margin-top: 5px;
+}
+
+.header-tools {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+}
+
+/* Light/dark switch; the icon shows the theme you switch to */
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 13px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 999px;
+    background: transparent;
+    color: white;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.theme-toggle:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.theme-toggle-icon {
+    font-size: 15px;
+    line-height: 1;
 }
 
 /* Data status: green = up to date, orange = importing, red = problem */
@@ -148,14 +215,14 @@ footer {
 .control-group label {
     font-size: 0.9rem;
     font-weight: 600;
-    color: #475569;
+    color: var(--text-label);
 }
 
 select {
     padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: white;
+    background: var(--control);
     font-size: 0.95rem;
     color: var(--text);
 }
@@ -186,7 +253,7 @@ select {
 .kpi-value {
     font-size: 27px;
     margin: 13px 0 8px;
-    color: var(--navy);
+    color: var(--strong);
     overflow-wrap: anywhere;
 }
 
@@ -223,15 +290,16 @@ select {
 }
 
 .nav-button {
-    border: 1px solid #dce2e8;
-    background: white;
+    border: 1px solid var(--border);
+    background: var(--control);
+    color: var(--text);
     border-radius: 6px;
     padding: 8px 12px;
     cursor: pointer;
 }
 
 .nav-button:hover:not(:disabled) {
-    background: var(--blue-light);
+    background: var(--hover);
 }
 
 .nav-button:disabled {
@@ -247,15 +315,16 @@ select {
 
 .day-button {
     padding: 10px 18px;
-    border: 1px solid #dce2e8;
-    background: #f7f9fb;
+    border: 1px solid var(--border);
+    background: var(--control-subtle);
+    color: var(--text);
     border-radius: 8px;
     cursor: pointer;
     min-width: 90px;
 }
 
 .day-button:hover {
-    background: var(--blue-light);
+    background: var(--hover);
 }
 
 .day-button.active {
@@ -308,8 +377,8 @@ select {
 }
 
 .unit-label {
-    background: #eaf1fa;
-    color: #24558a;
+    background: var(--unit-background);
+    color: var(--unit-text);
     padding: 7px 13px;
     border-radius: 6px;
     font-size: 13px;
@@ -343,7 +412,7 @@ select {
     padding: 6px 12px;
     border: 1px solid var(--border);
     border-radius: 999px;
-    background: white;
+    background: var(--control);
     color: var(--text);
     font-size: 13px;
     font-weight: 600;
@@ -352,7 +421,7 @@ select {
 }
 
 .series-toggle:hover:not(:disabled) {
-    background: var(--blue-light);
+    background: var(--hover);
 }
 
 /* Colour of the line, set per button in JavaScript */
@@ -365,11 +434,11 @@ select {
 
 .series-toggle.off {
     color: var(--text-faint);
-    background: #f7f9fb;
+    background: var(--control-subtle);
 }
 
 .series-toggle.off .swatch {
-    background: #cbd5e1;
+    background: var(--swatch-off);
 }
 
 .series-toggle:disabled {
@@ -403,10 +472,10 @@ select {
 
 .segmented button {
     border: none;
-    background: white;
+    background: var(--control);
     padding: 7px 14px;
     font-size: 13px;
-    color: #475569;
+    color: var(--text-label);
     cursor: pointer;
 }
 
@@ -415,7 +484,7 @@ select {
 }
 
 .segmented button:hover {
-    background: var(--blue-light);
+    background: var(--hover);
 }
 
 .segmented button.active {

@@ -11,6 +11,7 @@ parameters, and voltage and current harmonics.
 - **Harmonics** as a spectrum (in % of the fundamental or absolute). You can pick the daily average, the daily maximum or a single 10-minute interval. Clicking a bar shows that harmonic over the day.
 - **EN 50160 limits** for voltage harmonics H2–H25. These are indicative only: the standard evaluates 95 % of the 10-minute values of a whole week.
 - **Automatic updates:** the server looks for new files every 10 minutes, and the open dashboard reloads by itself when new data has arrived.
+- **Light and dark mode:** switch with the button in the header. The browser remembers the choice; until then the dashboard follows the system setting.
 
 ## Setup
 
