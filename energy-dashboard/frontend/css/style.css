@@ -98,7 +98,8 @@ body {
 .header-tools {
     display: flex;
     align-items: center;
-    gap: 22px;
+    flex-wrap: wrap;
+    gap: 14px 22px;
 }
 
 /* Light/dark switch; the icon shows the theme you switch to */
@@ -123,6 +124,34 @@ body {
 .theme-toggle-icon {
     font-size: 15px;
     line-height: 1;
+}
+
+/* Language switch EN | DE; the active language is filled */
+.language-toggle {
+    display: inline-flex;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.language-toggle button {
+    border: none;
+    background: transparent;
+    color: #b8c8dc;
+    padding: 7px 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.language-toggle button:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.language-toggle button.active {
+    background: white;
+    color: var(--header);
 }
 
 /* Data status: green = up to date, orange = importing, red = problem */
@@ -390,10 +419,28 @@ select {
     width: 100%;
 }
 
+.chart-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 15px;
+}
+
 .chart-status {
     color: var(--text-muted);
     font-size: 13px;
-    margin-top: 15px;
+}
+
+.zoom-hint {
+    color: var(--text-faint);
+    font-size: 12px;
+}
+
+#resetZoom {
+    font-size: 13px;
+    padding: 6px 12px;
 }
 
 

@@ -6,40 +6,60 @@
 
     <title>Energy Management Dashboard</title>
 
-    <!-- Apply the saved (or the system's) colour theme before the page is drawn -->
+    <!-- Apply the saved (or the system's) colour theme and language before the page is drawn -->
     <script>
         (function () {
             let theme = null;
-            try { theme = localStorage.getItem("theme"); } catch (e) {}
+            let language = null;
+            try {
+                theme = localStorage.getItem("theme");
+                language = localStorage.getItem("language");
+            } catch (e) {}
             if (theme !== "light" && theme !== "dark") {
                 theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
             }
+            if (language !== "en" && language !== "de") {
+                language = (navigator.language || "").toLowerCase().startsWith("de") ? "de" : "en";
+            }
             document.documentElement.dataset.theme = theme;
+            document.documentElement.lang = language;
         })();
     </script>
 
     <!-- Raise ?v= after changing a file, so browsers load the new version -->
-    <link rel="stylesheet" href="/static/css/style.css?v=8">
+    <link rel="stylesheet" href="/static/css/style.css?v=10">
 
+    <!-- Chart.js with the zoom plugin (Hammer.js handles dragging and pinching) -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2"></script>
 
-    <!-- harmonics.js first: dashboard.js uses its functions -->
-    <script src="/static/js/harmonics.js?v=8" defer></script>
-    <script src="/static/js/dashboard.js?v=8" defer></script>
+    <!-- Order matters: i18n.js (texts), harmonics.js, then dashboard.js, which uses both -->
+    <script src="/static/js/i18n.js?v=10" defer></script>
+    <script src="/static/js/harmonics.js?v=10" defer></script>
+    <script src="/static/js/dashboard.js?v=10" defer></script>
 </head>
 
 <body>
 
+<!-- Fixed texts (data-i18n) are filled from js/i18n.js in the selected language;
+     texts that change while the page runs are set by dashboard.js -->
+
 <header class="header">
     <div>
-        <h1>Energy Management</h1>
-        <p>Campus Power Monitoring</p>
+        <h1 data-i18n="header.title">Energy Management</h1>
+        <p data-i18n="header.subtitle">Campus Power Monitoring</p>
     </div>
 
     <div class="header-tools">
         <div class="status" id="dataStatus">
             <span class="status-dot"></span>
-            <span id="dataStatusText">Connecting...</span>
+            <span id="dataStatusText"></span>
+        </div>
+
+        <div id="languageToggle" class="language-toggle" role="group" data-i18n-aria="language.label">
+            <button type="button" data-language="en" lang="en" title="English">EN</button>
+            <button type="button" data-language="de" lang="de" title="Deutsch">DE</button>
         </div>
 
         <button type="button" id="themeToggle" class="theme-toggle">
@@ -54,36 +74,28 @@
     <!-- Selection: meter, category, measurement -->
     <section class="page-heading">
         <div>
-            <h2>Measurements</h2>
-            <p>Phase-resolved overview of the selected measurement</p>
+            <h2 data-i18n="selection.title">Measurements</h2>
+            <p data-i18n="selection.subtitle">Phase-resolved overview of the selected measurement</p>
         </div>
 
         <div class="selection">
             <div class="control-group">
-                <label for="meterSelect">Measurement point</label>
+                <label for="meterSelect" data-i18n="selection.meter">Measurement point</label>
                 <select id="meterSelect">
-                    <option value="">Loading meters...</option>
+                    <option value=""></option>
                 </select>
             </div>
 
             <div class="control-group">
-                <label for="categorySelect">Measurement category</label>
-                <select id="categorySelect">
-                    <option value="all">All categories</option>
-                    <option value="power" selected>Power</option>
-                    <option value="current">Current</option>
-                    <option value="voltage">Voltage</option>
-                    <option value="power_quality">Power Quality</option>
-                    <option value="energy">Energy</option>
-                    <option value="network">Network parameters</option>
-                    <option value="harmonics">Harmonics</option>
-                </select>
+                <label for="categorySelect" data-i18n="selection.category">Measurement category</label>
+                <!-- Options are created from MEASUREMENTS in dashboard.js -->
+                <select id="categorySelect"></select>
             </div>
 
             <div class="control-group">
-                <label for="measurementSelect">Measurement</label>
+                <label for="measurementSelect" data-i18n="selection.measurement">Measurement</label>
                 <select id="measurementSelect">
-                    <option value="">Select measurement</option>
+                    <option value=""></option>
                 </select>
             </div>
         </div>
@@ -92,39 +104,39 @@
     <!-- KPI cards; labels and values are set by setKpis() in dashboard.js -->
     <section class="kpi-grid">
         <div class="kpi-card">
-            <p class="kpi-label">Latest value</p>
+            <p class="kpi-label">--</p>
             <h2 class="kpi-value">--</h2>
-            <span class="kpi-series">Last measurement</span>
+            <span class="kpi-series"></span>
         </div>
 
         <div class="kpi-card">
-            <p class="kpi-label">Average</p>
+            <p class="kpi-label">--</p>
             <h2 class="kpi-value">--</h2>
-            <span class="kpi-series">Selected day</span>
+            <span class="kpi-series"></span>
         </div>
 
         <div class="kpi-card">
-            <p class="kpi-label">Maximum</p>
+            <p class="kpi-label">--</p>
             <h2 class="kpi-value">--</h2>
-            <span class="kpi-series">Selected day</span>
+            <span class="kpi-series"></span>
         </div>
 
         <div class="kpi-card">
-            <p class="kpi-label">Measurements</p>
+            <p class="kpi-label">--</p>
             <h2 class="kpi-value">--</h2>
-            <span class="kpi-series">Data points</span>
+            <span class="kpi-series"></span>
         </div>
     </section>
 
     <!-- Day selection -->
     <section class="day-navigation">
         <div class="day-navigation-header">
-            <h2>Select Day</h2>
+            <h2 data-i18n="day.title">Select Day</h2>
 
             <div class="day-arrows">
-                <button id="previousDay" class="nav-button" aria-label="Previous day">&#10094;</button>
-                <span id="selectedDayLabel">Loading...</span>
-                <button id="nextDay" class="nav-button" aria-label="Next day">&#10095;</button>
+                <button id="previousDay" class="nav-button" data-i18n-aria="day.previous">&#10094;</button>
+                <span id="selectedDayLabel"></span>
+                <button id="nextDay" class="nav-button" data-i18n-aria="day.next">&#10095;</button>
             </div>
         </div>
 
@@ -135,43 +147,44 @@
     <section class="chart-card">
         <div class="chart-heading">
             <div>
-                <h3 id="chartTitle">Active power</h3>
-                <p id="chartSubtitle">Use the buttons to show or hide lines</p>
+                <h3 id="chartTitle"></h3>
+                <p id="chartSubtitle"></p>
             </div>
 
             <div class="chart-tools">
                 <div id="seriesToggles" class="series-toggles"></div>
+                <button type="button" id="resetZoom" class="nav-button" hidden data-i18n="zoom.reset">Reset zoom</button>
                 <span id="unitLabel" class="unit-label">--</span>
             </div>
         </div>
 
         <!-- Only shown for harmonics -->
         <div id="harmonicsControls" class="harmonics-controls" hidden>
-            <div id="harmonicsViewGroup" class="segmented" role="group" aria-label="Values shown">
-                <button type="button" data-view="avg" class="active">Daily average</button>
-                <button type="button" data-view="max">Daily maximum</button>
-                <button type="button" data-view="time">At time</button>
+            <div id="harmonicsViewGroup" class="segmented" role="group" data-i18n-aria="harm.viewGroup">
+                <button type="button" data-view="avg" class="active" data-i18n="harm.avg">Daily average</button>
+                <button type="button" data-view="max" data-i18n="harm.max">Daily maximum</button>
+                <button type="button" data-view="time" data-i18n="harm.time">At time</button>
             </div>
 
             <div id="harmonicsTimePicker" class="time-picker" hidden>
                 <input type="range" id="harmonicsTime" min="0" max="143" step="1" value="0"
-                       aria-label="Time of day">
+                       data-i18n-aria="harm.timeOfDay">
                 <span id="harmonicsTimeLabel">--:--</span>
             </div>
 
-            <select id="harmonicsScale" aria-label="Scale">
-                <option value="pct">% of fundamental</option>
-                <option value="abs">Absolute (V / A)</option>
+            <select id="harmonicsScale" data-i18n-aria="harm.scale">
+                <option value="pct" data-i18n="harm.scalePct">% of fundamental</option>
+                <option value="abs" data-i18n="harm.scaleAbs">Absolute (V / A)</option>
             </select>
 
-            <select id="harmonicsRange" aria-label="Orders shown">
-                <option value="25">Orders 2–25</option>
-                <option value="40">Orders 2–40</option>
-                <option value="64">Orders 2–64</option>
+            <select id="harmonicsRange" data-i18n-aria="harm.orders">
+                <option value="25" data-i18n="harm.range" data-i18n-n="25">Orders 2–25</option>
+                <option value="40" data-i18n="harm.range" data-i18n-n="40">Orders 2–40</option>
+                <option value="64" data-i18n="harm.range" data-i18n-n="64">Orders 2–64</option>
             </select>
 
             <button type="button" id="harmonicsBack" class="nav-button" hidden>
-                &#10094; Back to spectrum
+                &#10094; <span data-i18n="harm.back">Back to spectrum</span>
             </button>
         </div>
 
@@ -179,10 +192,13 @@
             <canvas id="chartCanvas"></canvas>
         </div>
 
-        <div id="chartStatus" class="chart-status">Loading measurements...</div>
+        <div class="chart-footer">
+            <div id="chartStatus" class="chart-status"></div>
+            <div class="zoom-hint" data-i18n="zoom.hint"></div>
+        </div>
     </section>
 
-    <footer>
+    <footer data-i18n="footer">
         Energy Management Dashboard | Campus Power Quality
     </footer>
 

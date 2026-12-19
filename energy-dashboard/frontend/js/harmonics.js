@@ -1,7 +1,8 @@
 // ==========================================
 // Harmonics view
 // Loaded before dashboard.js; uses its shared state and helpers
-// (measurementChart, hiddenSeries, SERIES_STYLE, formatValue, ...).
+// (measurementChart, hiddenSeries, SERIES_STYLE, formatValue, ...)
+// and the texts from i18n.js (t, localized).
 // ==========================================
 
 // EN 50160 limits for voltage harmonics in % of the fundamental.
@@ -110,12 +111,12 @@ function harmonicUnit() {
 
 
 function viewDescription() {
-    if (harmonicsState.view === "max") return "daily maximum";
+    if (harmonicsState.view === "max") return t("harm.viewMax");
     if (harmonicsState.view === "time") {
         const ts = harmonicsData.timestamps[harmonicsState.timeIndex];
-        return ts ? `at ${formatTimestamp(ts)}` : "selected time";
+        return ts ? t("harm.viewAt", { time: formatTimestamp(ts) }) : t("harm.viewSelected");
     }
-    return "daily average";
+    return t("harm.viewAvg");
 }
 
 
@@ -191,7 +192,7 @@ function renderHarmonics() {
         if (measurementChart) measurementChart.destroy();
         measurementChart = null;
         setKpis([]);
-        chartStatus.textContent = "No harmonics measured on this day.";
+        chartStatus.textContent = t("harm.noData");
         return;
     }
 
@@ -247,7 +248,7 @@ function renderHarmonicSpectrum(measurement) {
         datasets.push({
             type: "line",
             seriesKey: "limit",
-            label: "EN 50160 limit",
+            label: t("harm.limit"),
             data: orders.map(order => EN50160_LIMITS[order] ?? null),
             showLine: false,
             pointStyle: "line",
@@ -261,10 +262,9 @@ function renderHarmonicSpectrum(measurement) {
     }
 
     setChartHeading(
-        `${measurement.label} – spectrum`,
-        "Click a bar to see that harmonic over the day" +
-        (showLimits ? " · red marks: EN 50160 limits (indicative, the standard uses weekly 95 % values)" : ""),
-        unit === "%" ? "% of H1" : unit
+        t("harm.spectrumTitle", { measurement: localized(measurement.label) }),
+        t("harm.clickHint") + (showLimits ? t("harm.limitHint") : ""),
+        unit === "%" ? t("harm.pctOfH1") : unit
     );
 
     if (measurementChart) measurementChart.destroy();
@@ -285,7 +285,7 @@ function renderHarmonicSpectrum(measurement) {
             interaction: { intersect: false, mode: "index" },
 
             onClick: (event, elements) => {
-                if (elements.length > 0) {
+                if (elements.length > 0 && !zoomedJustNow()) {
                     showHarmonicTrend(orders[elements[0].index]);
                 }
             },
@@ -296,11 +296,15 @@ function renderHarmonicSpectrum(measurement) {
 
             plugins: {
                 legend: { display: false },
+                zoom: zoomOptions(),
 
                 tooltip: {
                     callbacks: {
-                        title: items => `Harmonic H${orders[items[0].dataIndex]} (${
-                            orders[items[0].dataIndex] * 50} Hz) · ${viewDescription()}`,
+                        title: items => t("harm.tooltipTitle", {
+                            order: orders[items[0].dataIndex],
+                            freq: orders[items[0].dataIndex] * 50,
+                            view: viewDescription()
+                        }),
                         label: context => {
                             if (context.parsed.y === null) return `${context.dataset.label}: –`;
 
@@ -308,7 +312,7 @@ function renderHarmonicSpectrum(measurement) {
                             const isPhase = context.dataset.seriesKey !== "limit";
 
                             return isPhase && exceeds(context.dataset.seriesKey, context.dataIndex)
-                                ? `${text}  ⚠ above limit`
+                                ? `${text}  ${t("harm.aboveLimitMark")}`
                                 : text;
                         }
                     }
@@ -321,7 +325,7 @@ function renderHarmonicSpectrum(measurement) {
                     beginAtZero: true,
                     title: {
                         display: true,
-                        text: unit === "%" ? "% of fundamental (H1)" : `[${unit}]`
+                        text: unit === "%" ? t("harm.axisPct") : `[${unit}]`
                     }
                 }
             }
@@ -330,9 +334,11 @@ function renderHarmonicSpectrum(measurement) {
 
     updateSpectrumKpis(measurement, orders, phases, percent);
 
-    chartStatus.textContent =
-        `${harmonicsData.timestamps.length} ten-minute intervals · ` +
-        `orders H2–H${orders[orders.length - 1] || "–"} · ${viewDescription()}`;
+    chartStatus.textContent = t("harm.statusSpectrum", {
+        count: harmonicsData.timestamps.length,
+        max: orders[orders.length - 1] || "–",
+        view: viewDescription()
+    });
 }
 
 
@@ -361,7 +367,7 @@ function renderHarmonicTrend(measurement) {
     if (limit !== undefined) {
         datasets.push({
             seriesKey: "limit",
-            label: "EN 50160 limit",
+            label: t("harm.limit"),
             data: timestamps.map(() => limit),
             borderColor: LIMIT_COLOR,
             borderDash: [6, 4],
@@ -372,11 +378,11 @@ function renderHarmonicTrend(measurement) {
     }
 
     setChartHeading(
-        `${measurement.label} – H${order} (${order * 50} Hz) over the day`,
+        t("harm.trendTitle", { measurement: localized(measurement.label), order, freq: order * 50 }),
         limit !== undefined
-            ? `Dashed line: EN 50160 limit for H${order} (${formatValue(limit, "%")})`
-            : "10-minute values",
-        unit === "%" ? "% of H1" : unit
+            ? t("harm.trendLimit", { order, limit: formatValue(limit, "%") })
+            : t("harm.tenMinValues"),
+        unit === "%" ? t("harm.pctOfH1") : unit
     );
 
     if (measurementChart) measurementChart.destroy();
@@ -398,6 +404,7 @@ function renderHarmonicTrend(measurement) {
 
             plugins: {
                 legend: { display: false },
+                zoom: zoomOptions(),
                 tooltip: {
                     callbacks: {
                         label: context => context.parsed.y === null
@@ -416,7 +423,7 @@ function renderHarmonicTrend(measurement) {
                     beginAtZero: true,
                     title: {
                         display: true,
-                        text: unit === "%" ? `H${order} in % of H1` : `H${order} [${unit}]`
+                        text: unit === "%" ? t("harm.trendAxisPct", { order }) : `H${order} [${unit}]`
                     }
                 }
             }
@@ -437,17 +444,16 @@ function renderHarmonicTrend(measurement) {
         const above = limit !== undefined ? values.filter(v => v > limit).length : null;
 
         setKpis([
-            { label: "Latest value", value: formatValue(values[values.length - 1], unit), note },
-            { label: "Average", value: formatValue(values.reduce((a, b) => a + b, 0) / values.length, unit), note },
-            { label: "Maximum", value: formatValue(Math.max(...values), unit), note },
+            { label: t("kpi.latest"), value: formatValue(values[values.length - 1], unit), note },
+            { label: t("kpi.average"), value: formatValue(values.reduce((a, b) => a + b, 0) / values.length, unit), note },
+            { label: t("kpi.maximum"), value: formatValue(Math.max(...values), unit), note },
             above === null
-                ? { label: "Intervals", value: values.length.toLocaleString("de-DE"), note: "10-minute values" }
-                : { label: "Above limit", value: `${above} of ${values.length}`, note: "10-minute intervals" }
+                ? { label: t("harm.intervals"), value: formatNumber(values.length), note: t("harm.tenMinValues") }
+                : { label: t("harm.aboveLimit"), value: t("harm.ofCount", { count: above, total: values.length }), note: t("harm.tenMinIntervals") }
         ]);
     }
 
-    chartStatus.textContent =
-        `${timestamps.length} ten-minute intervals · H${order}`;
+    chartStatus.textContent = t("harm.statusTrend", { count: timestamps.length, order });
 }
 
 
@@ -485,15 +491,15 @@ function updateSpectrumKpis(measurement, orders, phases, percent) {
                 percent[phase][i] > EN50160_LIMITS[order]));
 
         limitKpi = {
-            label: "Above EN 50160",
-            value: above.length === 0 ? "None" : above.map(o => `H${o}`).join(", "),
-            note: `${description} · indicative`
+            label: t("harm.aboveEN"),
+            value: above.length === 0 ? t("harm.none") : above.map(o => `H${o}`).join(", "),
+            note: `${description} · ${t("harm.indicative")}`
         };
     } else {
         limitKpi = {
-            label: "Limits",
+            label: t("harm.limits"),
             value: "–",
-            note: "Depend on the rated current (IEEE 519)"
+            note: t("harm.limitsNote")
         };
     }
 
@@ -503,20 +509,20 @@ function updateSpectrumKpis(measurement, orders, phases, percent) {
 
     setKpis([
         {
-            label: "Largest harmonic",
+            label: t("harm.largest"),
             value: largest ? `H${largest.order} · ${formatValue(largest.value, unit)}` : "--",
             note: largest ? `${SERIES_STYLE[largest.phase].label} · ${description}` : ""
         },
         limitKpi,
         {
-            label: "Fundamental (H1)",
+            label: t("harm.fundamental"),
             value: fundamental === null ? "--" : formatValue(fundamental, harmonicsData.unit),
             note: `${SERIES_STYLE[phase].label} · ${description}`
         },
         {
-            label: "Intervals",
-            value: harmonicsData.timestamps.length.toLocaleString("de-DE"),
-            note: "10-minute values"
+            label: t("harm.intervals"),
+            value: formatNumber(harmonicsData.timestamps.length),
+            note: t("harm.tenMinValues")
         }
     ]);
 }

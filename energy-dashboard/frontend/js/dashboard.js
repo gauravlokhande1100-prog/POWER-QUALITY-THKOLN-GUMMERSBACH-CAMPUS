@@ -1,7 +1,7 @@
 // ==========================================
 // Energy dashboard: selection, day navigation, line charts, KPIs,
 // data loading and automatic refresh.
-// The harmonics view lives in harmonics.js (loaded first).
+// The harmonics view lives in harmonics.js, all texts in i18n.js (both loaded first).
 // ==========================================
 
 
@@ -29,6 +29,7 @@ const dayCache = new Map();
 
 // Data version reported by the server; changes after each import with new data
 let dataVersion = null;
+let lastStatus = undefined;        // last /api/status answer (null = not reachable)
 const STATUS_CHECK_MS = 60 * 1000;
 
 const meterSelect = document.getElementById("meterSelect");
@@ -47,117 +48,118 @@ const SERIES_STYLE = {
     L2:    { label: "L2",    color: "#e8833a" },
     L3:    { label: "L3",    color: "#2a9d8f" },
     N:     { label: "N",     color: "#8e6bbf" },
-    Total: { label: "Total", color: "#142b4a" }
+    Total: { get label() { return t("series.total"); }, color: "#142b4a" }
 };
 
 const SERIES_ORDER = ["L1", "L2", "L3", "N", "Total"];
 
-// category -> measurements -> series key -> database parameter
+// category -> measurements -> series key -> database parameter.
+// Labels are given in English and German.
 const MEASUREMENTS = {
     power: {
-        label: "Power",
+        label: { en: "Power", de: "Leistung" },
         items: [
             {
-                id: "active_power", label: "Active power",
+                id: "active_power", label: { en: "Active power", de: "Wirkleistung" },
                 series: { L1: "p_l1_w", L2: "p_l2_w", L3: "p_l3_w", Total: "p_total_w" }
             },
             {
-                id: "reactive_power", label: "Reactive power",
+                id: "reactive_power", label: { en: "Reactive power", de: "Blindleistung" },
                 series: { L1: "q_l1_var", L2: "q_l2_var", L3: "q_l3_var", Total: "q_total_var" }
             },
             {
-                id: "apparent_power", label: "Apparent power",
+                id: "apparent_power", label: { en: "Apparent power", de: "Scheinleistung" },
                 series: { L1: "s_l1_va", L2: "s_l2_va", L3: "s_l3_va", Total: "s_total_va" }
             }
         ]
     },
 
     current: {
-        label: "Current",
+        label: { en: "Current", de: "Strom" },
         items: [
             {
-                id: "current", label: "Current",
+                id: "current", label: { en: "Current", de: "Strom" },
                 series: { L1: "i_l1_a", L2: "i_l2_a", L3: "i_l3_a", N: "i_n_a", Total: "i_sum_a" }
             },
             {
-                id: "current_max", label: "Current (max. memory)",
+                id: "current_max", label: { en: "Current (max. memory)", de: "Strom (Max.-Speicher)" },
                 series: { L1: "i_l1_a_memmax", L2: "i_l2_a_memmax", L3: "i_l3_a_memmax", N: "i_n_a_memmax" }
             },
             {
-                id: "current_unbalance", label: "Current unbalance",
+                id: "current_unbalance", label: { en: "Current unbalance", de: "Stromunsymmetrie" },
                 series: { Total: "i_unbalance_pct" }
             }
         ]
     },
 
     voltage: {
-        label: "Voltage",
+        label: { en: "Voltage", de: "Spannung" },
         items: [
             {
-                id: "voltage_ln", label: "Phase voltage (L-N)",
+                id: "voltage_ln", label: { en: "Phase voltage (L-N)", de: "Strangspannung (L-N)" },
                 series: { L1: "u_l1n_v", L2: "u_l2n_v", L3: "u_l3n_v" }
             },
             {
-                id: "voltage_ll", label: "Line voltage (L-L)",
+                id: "voltage_ll", label: { en: "Line voltage (L-L)", de: "Außenleiterspannung (L-L)" },
                 series: { L1: "u_l1l2_v", L2: "u_l2l3_v", L3: "u_l3l1_v" },
                 seriesLabels: { L1: "L1-L2", L2: "L2-L3", L3: "L3-L1" }
             },
             {
-                id: "voltage_max", label: "Phase voltage (max. memory)",
+                id: "voltage_max", label: { en: "Phase voltage (max. memory)", de: "Strangspannung (Max.-Speicher)" },
                 series: { L1: "u_l1n_v_memmax", L2: "u_l2n_v_memmax", L3: "u_l3n_v_memmax" }
             },
             {
-                id: "voltage_min", label: "Phase voltage (min. memory)",
+                id: "voltage_min", label: { en: "Phase voltage (min. memory)", de: "Strangspannung (Min.-Speicher)" },
                 series: { L1: "u_l1n_v_memmin", L2: "u_l2n_v_memmin", L3: "u_l3n_v_memmin" }
             },
             {
-                id: "voltage_unbalance", label: "Voltage unbalance",
+                id: "voltage_unbalance", label: { en: "Voltage unbalance", de: "Spannungsunsymmetrie" },
                 series: { Total: "u_unbalance_pct" }
             }
         ]
     },
 
     power_quality: {
-        label: "Power Quality",
+        label: { en: "Power Quality", de: "Netzqualität" },
         items: [
             {
-                id: "thd_u", label: "Voltage THD",
+                id: "thd_u", label: { en: "Voltage THD", de: "THD Spannung" },
                 series: { L1: "thd_u_l1_pct", L2: "thd_u_l2_pct", L3: "thd_u_l3_pct" }
             },
             {
-                id: "thd_i", label: "Current THD",
+                id: "thd_i", label: { en: "Current THD", de: "THD Strom" },
                 series: { L1: "thd_i_l1_pct", L2: "thd_i_l2_pct", L3: "thd_i_l3_pct", N: "thd_i_n_pct" }
             },
             {
-                id: "tdd_i", label: "Current TDD",
+                id: "tdd_i", label: { en: "Current TDD", de: "TDD Strom" },
                 series: { L1: "tdd_i_l1_pct", L2: "tdd_i_l2_pct", L3: "tdd_i_l3_pct", N: "tdd_i_n_pct" }
             },
             {
-                id: "crest_i", label: "Current crest factor",
+                id: "crest_i", label: { en: "Current crest factor", de: "Crestfaktor Strom" },
                 series: { L1: "crest_i_l1", L2: "crest_i_l2", L3: "crest_i_l3", N: "crest_i_n" }
             }
         ]
     },
 
     energy: {
-        label: "Energy",
+        label: { en: "Energy", de: "Energie" },
         items: [
-            { id: "energy_active", label: "Active energy", series: { Total: "energy_wh" } },
-            { id: "energy_import", label: "Active energy import", series: { Total: "energy_import_wh" } },
-            { id: "energy_export", label: "Active energy export", series: { Total: "energy_export_wh" } },
-            { id: "energy_apparent", label: "Apparent energy", series: { Total: "energy_apparent_vah" } },
-            { id: "energy_reactive", label: "Reactive energy", series: { Total: "energy_reactive_varh" } },
-            { id: "energy_reactive_ind", label: "Reactive energy (inductive)", series: { Total: "energy_reactive_ind_varh" } },
-            { id: "energy_reactive_cap", label: "Reactive energy (capacitive)", series: { Total: "energy_reactive_cap_varh" } }
+            { id: "energy_active", label: { en: "Active energy", de: "Wirkenergie" }, series: { Total: "energy_wh" } },
+            { id: "energy_import", label: { en: "Active energy import", de: "Wirkenergie Bezug" }, series: { Total: "energy_import_wh" } },
+            { id: "energy_export", label: { en: "Active energy export", de: "Wirkenergie Lieferung" }, series: { Total: "energy_export_wh" } },
+            { id: "energy_apparent", label: { en: "Apparent energy", de: "Scheinenergie" }, series: { Total: "energy_apparent_vah" } },
+            { id: "energy_reactive", label: { en: "Reactive energy", de: "Blindenergie" }, series: { Total: "energy_reactive_varh" } },
+            { id: "energy_reactive_ind", label: { en: "Reactive energy (inductive)", de: "Blindenergie (induktiv)" }, series: { Total: "energy_reactive_ind_varh" } },
+            { id: "energy_reactive_cap", label: { en: "Reactive energy (capacitive)", de: "Blindenergie (kapazitiv)" }, series: { Total: "energy_reactive_cap_varh" } }
         ]
     },
 
     network: {
-        label: "Network parameters",
+        label: { en: "Network parameters", de: "Netzparameter" },
         items: [
-            { id: "frequency", label: "Frequency", series: { Total: "f_hz" } },
+            { id: "frequency", label: { en: "Frequency", de: "Frequenz" }, series: { Total: "f_hz" } },
             {
-                id: "power_factor", label: "Power factor / cos φ",
+                id: "power_factor", label: { en: "Power factor / cos φ", de: "Leistungsfaktor / cos φ" },
                 series: { L1: "cosphi_l1", L2: "cosphi_l2", L3: "cosphi_l3", Total: "pf_total" }
             }
         ]
@@ -165,14 +167,14 @@ const MEASUREMENTS = {
 
     // Shown as a spectrum instead of lines, see harmonics.js
     harmonics: {
-        label: "Harmonics",
+        label: { en: "Harmonics", de: "Oberschwingungen" },
         items: [
             {
-                id: "harmonics_u", label: "Voltage harmonics", type: "harmonics", kind: "u",
+                id: "harmonics_u", label: { en: "Voltage harmonics", de: "Spannungsoberschwingungen" }, type: "harmonics", kind: "u",
                 series: { L1: true, L2: true, L3: true }
             },
             {
-                id: "harmonics_i", label: "Current harmonics", type: "harmonics", kind: "i",
+                id: "harmonics_i", label: { en: "Current harmonics", de: "Stromoberschwingungen" }, type: "harmonics", kind: "i",
                 series: { L1: true, L2: true, L3: true, N: true }
             }
         ]
@@ -220,24 +222,29 @@ function getAvailableSeries(measurement) {
 // Days and times are shown in the time zone of the campus
 const TIMEZONE = "Europe/Berlin";
 
-// Formatters are expensive to create, so build them once and reuse them
-const timeFormatter = new Intl.DateTimeFormat("de-DE", {
-    timeZone: TIMEZONE,
-    hour: "2-digit",
-    minute: "2-digit"
-});
+// Formatters are expensive to create, so build them once per language
+let timeFormatter, dayFormatter, weekdayFormatter, dateFormatter;
 
-const dayFormatter = new Intl.DateTimeFormat("de-DE", {
-    timeZone: TIMEZONE,
-    weekday: "short",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric"
-});
+function createFormatters() {
+    const locale = currentLocale();
+    const date = { day: "2-digit", month: "2-digit", year: "numeric" };
+
+    timeFormatter = new Intl.DateTimeFormat(locale, { timeZone: TIMEZONE, hour: "2-digit", minute: "2-digit" });
+    dayFormatter = new Intl.DateTimeFormat(locale, { timeZone: TIMEZONE, weekday: "short", ...date });
+    weekdayFormatter = new Intl.DateTimeFormat(locale, { timeZone: TIMEZONE, weekday: "short" });
+    dateFormatter = new Intl.DateTimeFormat(locale, { timeZone: TIMEZONE, ...date });
+}
+
+createFormatters();
 
 
-function formatDay(dateKey) {
-    return dayFormatter.format(new Date(`${dateKey}T12:00:00`));
+function formatDay(dateKey, formatter = dayFormatter) {
+    return formatter.format(new Date(`${dateKey}T12:00:00`));
+}
+
+
+function formatNumber(value) {
+    return value.toLocaleString(currentLocale());
 }
 
 
@@ -249,7 +256,7 @@ function formatTimestamp(timestamp) {
 function formatValue(value, unit) {
     const digits = Math.abs(value) >= 100 ? 1 : Math.abs(value) >= 1 ? 2 : 3;
 
-    return `${value.toLocaleString("de-DE", {
+    return `${value.toLocaleString(currentLocale(), {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits
     })} ${unit || ""}`.trim();
@@ -270,8 +277,8 @@ function createDayNavigation() {
 
         button.className = "day-button";
         button.innerHTML = `
-            <span class="weekday">${formatDay(day).split(",")[0]}</span>
-            <span class="date">${day.split("-").reverse().join(".")}</span>
+            <span class="weekday">${formatDay(day, weekdayFormatter)}</span>
+            <span class="date">${formatDay(day, dateFormatter)}</span>
         `;
 
         if (index === selectedDayIndex) {
@@ -291,7 +298,7 @@ function updateDayNavigation() {
     const hasDays = availableDays.length > 0;
 
     document.getElementById("selectedDayLabel").textContent =
-        hasDays ? formatDay(availableDays[selectedDayIndex]) : "No data";
+        hasDays ? formatDay(availableDays[selectedDayIndex]) : t("day.noData");
 
     document.getElementById("previousDay").disabled =
         !hasDays || selectedDayIndex === 0;
@@ -321,9 +328,8 @@ function renderDay() {
     const lines = loadedSeries.length;
 
     chartStatus.textContent = points > 0
-        ? `${points.toLocaleString("de-DE")} measurements loaded ` +
-          `(${lines} ${lines === 1 ? "line" : "lines"})`
-        : "No measurements for this day.";
+        ? t(lines === 1 ? "status.loadedOne" : "status.loadedMany", { points: formatNumber(points), lines })
+        : t("status.noDay");
 }
 
 
@@ -356,7 +362,7 @@ function renderSeriesToggles() {
 
             if (!available) {
                 button.disabled = true;
-                button.title = "Not measured by this meter";
+                button.title = t("series.notMeasured");
             } else if (hiddenSeries.has(key)) {
                 button.classList.add("off");
             }
@@ -407,18 +413,22 @@ function getKpiSeries(dailySeries) {
 }
 
 
-const DEFAULT_KPIS = [
-    { label: "Latest value", value: "--", note: "Last measurement" },
-    { label: "Average", value: "--", note: "Selected day" },
-    { label: "Maximum", value: "--", note: "Selected day" },
-    { label: "Measurements", value: "0", note: "Data points" }
-];
+function defaultKpis() {
+    return [
+        { label: t("kpi.latest"), value: "--", note: t("kpi.lastMeasurement") },
+        { label: t("kpi.average"), value: "--", note: t("kpi.selectedDay") },
+        { label: t("kpi.maximum"), value: "--", note: t("kpi.selectedDay") },
+        { label: t("kpi.count"), value: "0", note: t("kpi.dataPoints") }
+    ];
+}
 
 
 // Fill the four KPI cards; missing entries fall back to the defaults
 function setKpis(cards) {
+    const defaults = defaultKpis();
+
     document.querySelectorAll(".kpi-card").forEach((card, i) => {
-        const data = cards[i] || DEFAULT_KPIS[i];
+        const data = cards[i] || defaults[i];
 
         card.querySelector(".kpi-label").textContent = data.label;
         card.querySelector(".kpi-value").textContent = data.value;
@@ -443,10 +453,10 @@ function updateKPIs(dailySeries) {
     const average = values.reduce((a, b) => a + b, 0) / values.length;
 
     setKpis([
-        { label: "Latest value", value: formatValue(values[values.length - 1], unit), note: `${series.label} · Last measurement` },
-        { label: "Average", value: formatValue(average, unit), note: `${series.label} · Selected day` },
-        { label: "Maximum", value: formatValue(Math.max(...values), unit), note: `${series.label} · Selected day` },
-        { label: "Measurements", value: values.length.toLocaleString("de-DE"), note: "Data points" }
+        { label: t("kpi.latest"), value: formatValue(values[values.length - 1], unit), note: `${series.label} · ${t("kpi.lastMeasurement")}` },
+        { label: t("kpi.average"), value: formatValue(average, unit), note: `${series.label} · ${t("kpi.selectedDay")}` },
+        { label: t("kpi.maximum"), value: formatValue(Math.max(...values), unit), note: `${series.label} · ${t("kpi.selectedDay")}` },
+        { label: t("kpi.count"), value: formatNumber(values.length), note: t("kpi.dataPoints") }
     ]);
 }
 
@@ -459,7 +469,76 @@ function setChartHeading(title, subtitle, unitLabel) {
     document.getElementById("chartTitle").textContent = title;
     document.getElementById("chartSubtitle").textContent = subtitle;
     document.getElementById("unitLabel").textContent = unitLabel || "–";
+    resetZoomButton.hidden = true;
 }
+
+
+// ==========================================
+// Zoom (chartjs-plugin-zoom)
+// ==========================================
+// Same behaviour in every chart: drag across a range or Ctrl + mouse wheel to
+// zoom, Shift + drag to move, pinch on touch screens; double-click or the
+// "Reset zoom" button returns to the full view. Only the x axis is zoomed.
+
+if (window.ChartZoom) Chart.register(window.ChartZoom);
+
+const resetZoomButton = document.getElementById("resetZoom");
+
+// Releasing the mouse after a drag-zoom also fires a click; charts that react
+// to clicks (harmonics spectrum) ignore clicks right after a zoom
+let lastZoomAt = 0;
+
+function zoomedJustNow() {
+    return Date.now() - lastZoomAt < 400;
+}
+
+
+function updateZoomButton() {
+    resetZoomButton.hidden = !(measurementChart && measurementChart.isZoomedOrPanned
+        && measurementChart.isZoomedOrPanned());
+}
+
+
+function resetZoom() {
+    if (measurementChart && measurementChart.resetZoom) measurementChart.resetZoom();
+    lastZoomAt = 0;     // a reset is not a drag: the next click counts
+    updateZoomButton();
+}
+
+
+function zoomOptions() {
+    const blue = cssVariable("--blue");
+
+    return {
+        limits: { x: { min: "original", max: "original" } },
+        zoom: {
+            mode: "x",
+            wheel: { enabled: true, modifierKey: "ctrl" },
+            pinch: { enabled: true },
+            drag: {
+                enabled: true,
+                threshold: 8,
+                backgroundColor: "rgba(40, 120, 200, 0.15)",
+                borderColor: blue,
+                borderWidth: 1
+            },
+            onZoomComplete: () => {
+                lastZoomAt = Date.now();
+                updateZoomButton();
+            }
+        },
+        pan: {
+            enabled: true,
+            mode: "x",
+            modifierKey: "shift",
+            onPanComplete: updateZoomButton
+        }
+    };
+}
+
+
+resetZoomButton.addEventListener("click", resetZoom);
+document.getElementById("chartCanvas").addEventListener("dblclick", resetZoom);
 
 
 function updateChart(dailySeries) {
@@ -495,8 +574,8 @@ function updateChart(dailySeries) {
     });
 
     setChartHeading(
-        measurement ? measurement.label : "Measurement",
-        "Use the buttons to show or hide lines",
+        measurement ? localized(measurement.label) : t("chart.measurement"),
+        t("chart.hint"),
         unit
     );
 
@@ -525,6 +604,7 @@ function updateChart(dailySeries) {
             plugins: {
                 // The toggle buttons above the chart replace the legend
                 legend: { display: false },
+                zoom: zoomOptions(),
 
                 tooltip: {
                     callbacks: {
@@ -544,7 +624,7 @@ function updateChart(dailySeries) {
                 y: {
                     title: {
                         display: true,
-                        text: `${measurement ? measurement.label : ""} [${unit}]`
+                        text: `${measurement ? localized(measurement.label) : ""} [${unit}]`
                     },
                     beginAtZero: false
                 }
@@ -557,6 +637,21 @@ function updateChart(dailySeries) {
 // ==========================================
 // Selection controls
 // ==========================================
+
+// Category list: "All categories" plus one entry per MEASUREMENTS group
+function renderCategoryOptions() {
+    const selected = categorySelect.value || "power";
+
+    categorySelect.innerHTML = "";
+    categorySelect.appendChild(new Option(t("selection.allCategories"), "all"));
+
+    Object.entries(MEASUREMENTS).forEach(([key, group]) => {
+        categorySelect.appendChild(new Option(localized(group.label), key));
+    });
+
+    categorySelect.value = selected;
+}
+
 
 function updateMeasurementOptions() {
     const category = categorySelect.value;
@@ -577,13 +672,13 @@ function updateMeasurementOptions() {
 
         const parent = category === "all"
             ? measurementSelect.appendChild(Object.assign(
-                document.createElement("optgroup"), { label: group.label }))
+                document.createElement("optgroup"), { label: localized(group.label) }))
             : measurementSelect;
 
         items.forEach(m => {
             const option = document.createElement("option");
             option.value = m.id;
-            option.textContent = m.label;
+            option.textContent = localized(m.label);
             parent.appendChild(option);
             options.push(m.id);
         });
@@ -591,7 +686,7 @@ function updateMeasurementOptions() {
 
     if (options.length === 0) {
         measurementSelect.innerHTML =
-            `<option value="">No measurements for this meter</option>`;
+            `<option value="">${t("selection.noMeasurements")}</option>`;
         showHarmonicsControls(null);
         loadedSeries = [];
         availableDays = [];
@@ -646,7 +741,7 @@ async function loadMeters() {
 
     } catch (error) {
         console.error(error);
-        chartStatus.textContent = "Error loading meters.";
+        chartStatus.textContent = t("error.meters");
     }
 }
 
@@ -664,7 +759,7 @@ async function loadParameters(meter) {
 
     } catch (error) {
         console.error(error);
-        chartStatus.textContent = "Error loading measurement parameters.";
+        chartStatus.textContent = t("error.parameters");
     }
 }
 
@@ -681,7 +776,7 @@ async function loadMeasurementData() {
 
     renderSeriesToggles();
     showHarmonicsControls(measurement);
-    chartStatus.textContent = "Loading measurements...";
+    chartStatus.textContent = t("status.loading");
 
     const daysUrl = isHarmonicsMeasurement(measurement)
         ? `/api/harmonics/days?meter=${encodeURIComponent(meter)}&kind=${measurement.kind}`
@@ -712,7 +807,7 @@ async function loadMeasurementData() {
             harmonicsData = null;
             updateChart([]);
             updateKPIs([]);
-            chartStatus.textContent = "No measurements available.";
+            chartStatus.textContent = t("status.noData");
             return;
         }
 
@@ -721,7 +816,7 @@ async function loadMeasurementData() {
     } catch (error) {
         console.error(error);
         if (token === loadToken) {
-            chartStatus.textContent = "Error loading measurements.";
+            chartStatus.textContent = t("error.measurements");
         }
     }
 }
@@ -751,14 +846,14 @@ async function loadDay(token = ++loadToken) {
     let result = dayCache.get(cacheKey);
 
     if (!result) {
-        chartStatus.textContent = "Loading measurements...";
+        chartStatus.textContent = t("status.loading");
 
         try {
             result = await fetchJson(url);
         } catch (error) {
             console.error(error);
             if (token === loadToken) {
-                chartStatus.textContent = "Error loading measurements.";
+                chartStatus.textContent = t("error.measurements");
             }
             return;
         }
@@ -811,14 +906,17 @@ function showDataStatus(state, text) {
 }
 
 
-// Ask the server whether new data was imported; reload only if it was
-async function checkForUpdates() {
-    let status;
+// Show the last status answer in the header
+function renderDataStatus() {
+    const status = lastStatus;
 
-    try {
-        status = await fetchJson("/api/status");
-    } catch (error) {
-        showDataStatus("offline", "API not reachable");
+    if (status === undefined) {
+        showDataStatus(null, t("data.connecting"));
+        return;
+    }
+
+    if (status === null) {
+        showDataStatus("offline", t("data.offline"));
         return;
     }
 
@@ -826,14 +924,31 @@ async function checkForUpdates() {
     const lastCheck = formatClock(status.last_check);
 
     if (status.importing) {
-        showDataStatus("importing", "Importing new data...");
+        showDataStatus("importing", t("data.importing"));
     } else if (status.error) {
-        showDataStatus("error", "Import failed – see server log");
+        showDataStatus("error", t("data.error"));
     } else {
         showDataStatus(null, lastImport
-            ? `Updated ${lastImport}`
-            : lastCheck ? `Up to date (checked ${lastCheck})` : "API connected");
+            ? t("data.updated", { time: lastImport })
+            : lastCheck ? t("data.upToDate", { time: lastCheck }) : t("data.connected"));
     }
+}
+
+
+// Ask the server whether new data was imported; reload only if it was
+async function checkForUpdates() {
+    let status;
+
+    try {
+        status = await fetchJson("/api/status");
+    } catch (error) {
+        lastStatus = null;
+        renderDataStatus();
+        return;
+    }
+
+    lastStatus = status;
+    renderDataStatus();
 
     const changed = dataVersion !== null && status.version !== dataVersion;
     dataVersion = status.version;
@@ -877,8 +992,8 @@ function updateThemeButton() {
     const button = document.getElementById("themeToggle");
 
     button.querySelector(".theme-toggle-icon").textContent = next === "dark" ? "\u263E" : "\u2600";
-    button.querySelector(".theme-toggle-text").textContent = next === "dark" ? "Dark mode" : "Light mode";
-    button.setAttribute("aria-label", `Switch to ${next} mode`);
+    button.querySelector(".theme-toggle-text").textContent = t(next === "dark" ? "theme.dark" : "theme.light");
+    button.setAttribute("aria-label", t(next === "dark" ? "theme.toDark" : "theme.toLight"));
 }
 
 
@@ -921,6 +1036,37 @@ themeMedia.addEventListener("change", event => {
 
 
 // ==========================================
+// Language
+// ==========================================
+// Texts are in i18n.js. Switching rebuilds all texts and reloads the shown
+// measurement (days already downloaded come from the cache).
+
+function setLanguage(language) {
+    if (language === currentLanguage()) return;
+
+    saveLanguage(language);
+    createFormatters();
+    Chart.defaults.locale = currentLocale();
+
+    applyStaticTexts();
+    updateThemeButton();
+    renderDataStatus();
+    renderCategoryOptions();
+
+    if (availableParameters.length > 0) {
+        updateMeasurementOptions();
+    } else {
+        setKpis([]);
+    }
+}
+
+
+document.querySelectorAll("#languageToggle button").forEach(button => {
+    button.addEventListener("click", () => setLanguage(button.dataset.language));
+});
+
+
+// ==========================================
 // Events
 // ==========================================
 
@@ -950,8 +1096,16 @@ document.addEventListener("visibilitychange", () => {
 
 
 // Initialize dashboard
+Chart.defaults.locale = currentLocale();
 applyChartTheme();
 updateThemeButton();
+renderCategoryOptions();
+renderDataStatus();
+setKpis([]);
+meterSelect.options[0].textContent = t("selection.loadingMeters");
+measurementSelect.options[0].textContent = t("selection.selectMeasurement");
+document.getElementById("selectedDayLabel").textContent = t("day.loading");
+chartStatus.textContent = t("status.loading");
 loadMeters();
 checkForUpdates();
 setInterval(checkForUpdates, STATUS_CHECK_MS);

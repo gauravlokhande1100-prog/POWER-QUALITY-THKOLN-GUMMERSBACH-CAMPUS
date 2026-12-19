@@ -12,6 +12,8 @@ parameters, and voltage and current harmonics.
 - **EN 50160 limits** for voltage harmonics H2–H25. These are indicative only: the standard evaluates 95 % of the 10-minute values of a whole week.
 - **Automatic updates:** the server looks for new files every 10 minutes, and the open dashboard reloads by itself when new data has arrived.
 - **Light and dark mode:** switch with the button in the header. The browser remembers the choice; until then the dashboard follows the system setting.
+- **Zoom** in every chart: drag across a range or Ctrl + mouse wheel, Shift + drag to move, pinch on touch screens; double-click or *Reset zoom* shows everything again.
+- **English and German:** switch with EN | DE in the header; numbers and dates follow the language. All texts are in `frontend/js/i18n.js`, measurement names in `MEASUREMENTS` in `frontend/js/dashboard.js`.
 
 ## Setup
 
