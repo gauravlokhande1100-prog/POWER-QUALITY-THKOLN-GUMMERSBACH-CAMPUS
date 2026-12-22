@@ -53,26 +53,85 @@ def target_connection():
             yield conn
 
 
+# 1-minute values of all regular channels, e.g. p_l1_w or u_l1n_v.
+# WITHOUT ROWID stores the rows sorted by (meter, parameter, ts), so the
+# values of one channel over a day or a month lie next to each other in the
+# file and are read in one go.
+MEASUREMENTS_SCHEMA = """
+    CREATE TABLE IF NOT EXISTS {name} (
+        meter TEXT NOT NULL,
+        parameter TEXT NOT NULL,
+        ts INTEGER NOT NULL,
+        avg REAL,
+        min REAL,
+        max REAL,
+        n INTEGER,
+        PRIMARY KEY (meter, parameter, ts)
+    ) WITHOUT ROWID
+"""
+
+
+def _convert_measurements_table():
+    """
+    One-time conversion of databases created before measurements_1min was a
+    WITHOUT ROWID table. Copies the rows into the new layout and compacts the
+    file; takes a few minutes for a few weeks of data. Nothing to do for new
+    or already converted databases.
+    """
+
+    if not TARGET_DB.exists():
+        return
+
+    with closing(sqlite3.connect(TARGET_DB, timeout=60, isolation_level=None)) as conn:
+        row = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'measurements_1min'"
+        ).fetchone()
+
+        if row is None or "WITHOUT ROWID" in row[0].upper():
+            return
+
+        logger.info(
+            "Converting measurements_1min to the faster storage layout "
+            "(one-time, takes a few minutes)..."
+        )
+
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("BEGIN IMMEDIATE")
+
+        try:
+            conn.execute("DROP TABLE IF EXISTS measurements_1min_new")
+            conn.execute(MEASUREMENTS_SCHEMA.format(name="measurements_1min_new"))
+            conn.execute("""
+                INSERT INTO measurements_1min_new
+                SELECT meter, parameter, ts, avg, min, max, n
+                FROM measurements_1min
+                ORDER BY meter, parameter, ts
+            """)
+            conn.execute("DROP TABLE measurements_1min")
+            conn.execute("ALTER TABLE measurements_1min_new RENAME TO measurements_1min")
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+
+        # Give the space of the old table back and write the file in order
+        logger.info("Compacting the database...")
+        conn.execute("VACUUM")
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+    logger.info("Conversion finished.")
+
+
 def initialize_database():
     """Create the database and its tables if they do not exist yet."""
 
     TARGET_DB.parent.mkdir(parents=True, exist_ok=True)
 
+    _convert_measurements_table()
+
     with target_connection() as conn:
 
-        # 1-minute values of all regular channels, e.g. p_l1_w or u_l1n_v
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS measurements_1min (
-                meter TEXT NOT NULL,
-                parameter TEXT NOT NULL,
-                ts INTEGER NOT NULL,
-                avg REAL,
-                min REAL,
-                max REAL,
-                n INTEGER,
-                PRIMARY KEY (meter, parameter, ts)
-            )
-        """)
+        conn.execute(MEASUREMENTS_SCHEMA.format(name="measurements_1min"))
 
         # 10-minute values of the harmonics, e.g. u_l1n_h05_v or i_l2_h03_a
         conn.execute("""
@@ -187,7 +246,7 @@ def read_source_database(file_path, read_main=True):
                 rows = source.execute("""
                     SELECT meter, name, ts, avg, min, max, n
                     FROM agg_1min
-                    ORDER BY ts
+                    ORDER BY meter, name, ts
                 """).fetchall()
 
             try:

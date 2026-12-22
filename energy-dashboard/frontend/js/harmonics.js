@@ -16,8 +16,12 @@ const EN50160_LIMITS = {
 
 const LIMIT_COLOR = "#dc2626";
 
-// Data of the selected day, as returned by /api/harmonics
+// Data of the selected range, as returned by /api/harmonics:
+// timestamps + phases (time line), summary (average / maximum over the range)
 let harmonicsData = null;
+
+// Stored resolution of the harmonics (10-minute values)
+const HARMONICS_RAW_STEP = 600;
 
 // Availability per meter, from /api/parameters: { u: true, i: true }
 let harmonicsAvailable = {};
@@ -27,8 +31,14 @@ const harmonicsState = {
     scale: "pct",       // pct (% of H1) | abs (V or A)
     maxOrder: 25,       // highest voltage order shown in the spectrum
     timeIndex: null,    // selected 10-minute interval for view "time"
-    order: null         // set when one order is shown over the day
+    order: null         // set when one order is shown over time
 };
+
+
+// Long ranges come as averages of longer steps; then "At time" is not offered
+function harmonicsAveraged() {
+    return Boolean(harmonicsData && harmonicsData.step > HARMONICS_RAW_STEP);
+}
 
 
 function isHarmonicsMeasurement(measurement) {
@@ -56,26 +66,26 @@ function harmonicValue(phaseData, order, k, scale = harmonicsState.scale) {
 }
 
 
-// Daily average, daily maximum or the value of the selected interval
-function aggregateHarmonic(phaseData, order, scale = harmonicsState.scale) {
-    const count = harmonicsData.timestamps.length;
+// Average ("avg") or maximum ("max") of one order over the whole range,
+// computed by the server from the 10-minute values
+function summaryValue(phase, order, stat, scale = harmonicsState.scale) {
+    const entry = harmonicsData.summary && harmonicsData.summary[phase]
+        ? harmonicsData.summary[phase][String(order)]
+        : null;
 
+    const value = entry ? entry[scale === "pct" ? `${stat}_pct` : stat] : null;
+
+    return Number.isFinite(value) ? value : null;
+}
+
+
+// Average, maximum or the value of the selected interval
+function aggregateHarmonic(phase, order, scale = harmonicsState.scale) {
     if (harmonicsState.view === "time") {
-        return harmonicValue(phaseData, order, harmonicsState.timeIndex, scale);
+        return harmonicValue(harmonicsData.phases[phase] || {}, order, harmonicsState.timeIndex, scale);
     }
 
-    const values = [];
-
-    for (let k = 0; k < count; k++) {
-        const value = harmonicValue(phaseData, order, k, scale);
-        if (value !== null) values.push(value);
-    }
-
-    if (values.length === 0) return null;
-
-    return harmonicsState.view === "max"
-        ? Math.max(...values)
-        : values.reduce((a, b) => a + b, 0) / values.length;
+    return summaryValue(phase, order, harmonicsState.view, scale);
 }
 
 
@@ -114,7 +124,7 @@ function viewDescription() {
     if (harmonicsState.view === "max") return t("harm.viewMax");
     if (harmonicsState.view === "time") {
         const ts = harmonicsData.timestamps[harmonicsState.timeIndex];
-        return ts ? t("harm.viewAt", { time: formatTimestamp(ts) }) : t("harm.viewSelected");
+        return ts ? t("harm.viewAt", { time: formatTimeLabel(ts) }) : t("harm.viewSelected");
     }
     return t("harm.viewAvg");
 }
@@ -140,6 +150,11 @@ function showHarmonicsControls(measurement) {
 
     document.querySelectorAll("#harmonicsViewGroup button").forEach(button => {
         button.classList.toggle("active", button.dataset.view === harmonicsState.view);
+
+        if (button.dataset.view === "time") {
+            button.disabled = harmonicsAveraged();
+            button.title = harmonicsAveraged() ? t("harm.timeAveraged") : "";
+        }
     });
 
     document.getElementById("harmonicsScale").value = harmonicsState.scale;
@@ -152,13 +167,17 @@ function showHarmonicsControls(measurement) {
     slider.value = String(harmonicsState.timeIndex ?? 0);
 
     document.getElementById("harmonicsTimeLabel").textContent =
-        count > 0 ? formatTimestamp(harmonicsData.timestamps[harmonicsState.timeIndex]) : "--:--";
+        count > 0 ? formatTimeLabel(harmonicsData.timestamps[harmonicsState.timeIndex]) : "--:--";
 }
 
 
-// Called by dashboard.js when the day's data has arrived
+// Called by dashboard.js when the range's data has arrived
 function setHarmonicsData(data) {
     harmonicsData = data;
+
+    if (harmonicsAveraged() && harmonicsState.view === "time") {
+        harmonicsState.view = "avg";
+    }
 
     const count = data.timestamps.length;
 
@@ -213,8 +232,7 @@ function renderHarmonicSpectrum(measurement) {
     // Values in % are needed for the limit check, whatever the scale shown
     const percent = {};
     phases.forEach(phase => {
-        percent[phase] = orders.map(order =>
-            aggregateHarmonic(harmonicsData.phases[phase], order, "pct"));
+        percent[phase] = orders.map(order => aggregateHarmonic(phase, order, "pct"));
     });
 
     const exceeds = (phase, index) => {
@@ -233,7 +251,7 @@ function renderHarmonicSpectrum(measurement) {
             label: SERIES_STYLE[phase].label,
             data: harmonicsState.scale === "pct"
                 ? percent[phase]
-                : orders.map(order => aggregateHarmonic(harmonicsData.phases[phase], order)),
+                : orders.map(order => aggregateHarmonic(phase, order)),
             backgroundColor: color,
             borderColor: orders.map((_, i) => exceeds(phase, i) ? LIMIT_COLOR : color),
             borderWidth: orders.map((_, i) => exceeds(phase, i) ? 2 : 0),
@@ -335,7 +353,7 @@ function renderHarmonicSpectrum(measurement) {
     updateSpectrumKpis(measurement, orders, phases, percent);
 
     chartStatus.textContent = t("harm.statusSpectrum", {
-        count: harmonicsData.timestamps.length,
+        count: formatNumber(harmonicsData.intervals ?? harmonicsData.timestamps.length),
         max: orders[orders.length - 1] || "–",
         view: viewDescription()
     });
@@ -377,11 +395,13 @@ function renderHarmonicTrend(measurement) {
         });
     }
 
+    const resolution = resolutionText(harmonicsData.step, HARMONICS_RAW_STEP);
+
     setChartHeading(
         t("harm.trendTitle", { measurement: localized(measurement.label), order, freq: order * 50 }),
         limit !== undefined
-            ? t("harm.trendLimit", { order, limit: formatValue(limit, "%") })
-            : t("harm.tenMinValues"),
+            ? `${t("harm.trendLimit", { order, limit: formatValue(limit, "%") })} · ${resolution}`
+            : resolution,
         unit === "%" ? t("harm.pctOfH1") : unit
     );
 
@@ -391,7 +411,7 @@ function renderHarmonicTrend(measurement) {
         type: "line",
 
         data: {
-            labels: timestamps.map(formatTimestamp),
+            labels: timestamps.map(ts => formatTimeLabel(ts, harmonicsData.step)),
             datasets
         },
 
@@ -430,7 +450,8 @@ function renderHarmonicTrend(measurement) {
         }
     });
 
-    // KPIs for the first visible phase
+    // KPIs for the first visible phase. Average and maximum come from the
+    // 10-minute values (summary); the limit count uses the points shown.
     const phase = phases[0];
     const values = phase
         ? timestamps.map((_, k) => harmonicValue(harmonicsData.phases[phase], order, k))
@@ -442,18 +463,24 @@ function renderHarmonicTrend(measurement) {
     } else {
         const note = `${SERIES_STYLE[phase].label} · H${order}`;
         const above = limit !== undefined ? values.filter(v => v > limit).length : null;
+        const average = summaryValue(phase, order, "avg");
+        const maximum = summaryValue(phase, order, "max");
 
         setKpis([
             { label: t("kpi.latest"), value: formatValue(values[values.length - 1], unit), note },
-            { label: t("kpi.average"), value: formatValue(values.reduce((a, b) => a + b, 0) / values.length, unit), note },
-            { label: t("kpi.maximum"), value: formatValue(Math.max(...values), unit), note },
+            { label: t("kpi.average"), value: average === null ? "--" : formatValue(average, unit), note: `${note} · ${periodNote()}` },
+            { label: t("kpi.maximum"), value: maximum === null ? "--" : formatValue(maximum, unit), note: `${note} · ${periodNote()}` },
             above === null
-                ? { label: t("harm.intervals"), value: formatNumber(values.length), note: t("harm.tenMinValues") }
-                : { label: t("harm.aboveLimit"), value: t("harm.ofCount", { count: above, total: values.length }), note: t("harm.tenMinIntervals") }
+                ? { label: t("harm.intervals"), value: formatNumber(values.length), note: resolution }
+                : { label: t("harm.aboveLimit"), value: t("harm.ofCount", { count: formatNumber(above), total: formatNumber(values.length) }), note: resolution }
         ]);
     }
 
-    chartStatus.textContent = t("harm.statusTrend", { count: timestamps.length, order });
+    chartStatus.textContent = t("harm.statusTrend", {
+        count: formatNumber(timestamps.length),
+        resolution,
+        order
+    });
 }
 
 
@@ -473,7 +500,7 @@ function updateSpectrumKpis(measurement, orders, phases, percent) {
         orders.forEach((order, i) => {
             const value = harmonicsState.scale === "pct"
                 ? percent[phase][i]
-                : aggregateHarmonic(harmonicsData.phases[phase], order);
+                : aggregateHarmonic(phase, order);
 
             if (value !== null && (!largest || value > largest.value)) {
                 largest = { phase, order, value };
@@ -505,7 +532,7 @@ function updateSpectrumKpis(measurement, orders, phases, percent) {
 
     // Fundamental of the first visible phase
     const phase = phases[0];
-    const fundamental = aggregateHarmonic(harmonicsData.phases[phase], 1, "abs");
+    const fundamental = aggregateHarmonic(phase, 1, "abs");
 
     setKpis([
         {
@@ -521,7 +548,7 @@ function updateSpectrumKpis(measurement, orders, phases, percent) {
         },
         {
             label: t("harm.intervals"),
-            value: formatNumber(harmonicsData.timestamps.length),
+            value: formatNumber(harmonicsData.intervals ?? harmonicsData.timestamps.length),
             note: t("harm.tenMinValues")
         }
     ]);

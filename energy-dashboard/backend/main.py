@@ -18,7 +18,7 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -179,22 +179,95 @@ def _split_parameters(parameters: str):
     return names
 
 
-def _day_bounds(day: str):
-    """Start and end (Unix seconds) of a calendar day in local time."""
-
+def _parse_day(value: str, name: str):
     try:
-        d = date.fromisoformat(day)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="day must be YYYY-MM-DD.")
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail=f"{name} must be YYYY-MM-DD.")
 
-    start = datetime(d.year, d.month, d.day, tzinfo=LOCAL_TZ)
-    end = datetime.combine(d + timedelta(days=1), datetime.min.time(), LOCAL_TZ)
 
-    return int(start.timestamp()), int(end.timestamp())
+# Longest time range one request may ask for
+MAX_RANGE_DAYS = 400
+
+
+def _range_bounds(day, first, last, start=None, end=None):
+    """
+    Start and end (Unix seconds, end excluded) of the requested time range:
+    - start and end as Unix seconds (any window, e.g. the last 3 hours), or
+    - whole calendar days in local time: one day, or `first` to `last`
+      (both included).
+    Returns (start, end, first_day, last_day); the days are local dates.
+    """
+
+    if start is not None or end is not None:
+        if start is None or end is None:
+            raise HTTPException(status_code=400, detail="Give both start and end.")
+
+        if end <= start:
+            raise HTTPException(status_code=400, detail="end must be after start.")
+
+        if end - start > MAX_RANGE_DAYS * 86400:
+            raise HTTPException(
+                status_code=400,
+                detail=f"The time range may cover at most {MAX_RANGE_DAYS} days."
+            )
+
+        return (
+            start,
+            end,
+            datetime.fromtimestamp(start, LOCAL_TZ).date(),
+            datetime.fromtimestamp(end - 1, LOCAL_TZ).date()
+        )
+
+    if day:
+        first = last = day
+
+    if not first or not last:
+        raise HTTPException(status_code=400, detail="Give day, or from and to.")
+
+    first_day = _parse_day(first, "from")
+    last_day = _parse_day(last, "to")
+
+    if last_day < first_day:
+        raise HTTPException(status_code=400, detail="to must not be before from.")
+
+    if (last_day - first_day).days >= MAX_RANGE_DAYS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"The time range may cover at most {MAX_RANGE_DAYS} days."
+        )
+
+    start = datetime.combine(first_day, datetime.min.time(), LOCAL_TZ)
+    end = datetime.combine(last_day + timedelta(days=1), datetime.min.time(), LOCAL_TZ)
+
+    return int(start.timestamp()), int(end.timestamp()), first_day, last_day
+
+
+# Averaging steps (seconds) for long ranges, finest first
+STEPS = (60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400)
+
+
+def _choose_step(start, end, finest, max_points):
+    """Finest step (at least `finest`) that keeps a line below max_points."""
+
+    for step in STEPS:
+        if step >= finest and (end - start) / step <= max_points:
+            return step
+
+    return STEPS[-1]
+
+
+def _bucket(ts, start, step):
+    """Start of the averaging step that contains ts (steps begin at start)."""
+
+    return start + (ts - start) // step * step
 
 
 def _load_days(meter, names, table):
-    """Days (local time) on which any of the parameters has data."""
+    """
+    Days (local time) on which any of the parameters has data, and the first
+    and latest timestamp (for windows like "the last 3 hours").
+    """
 
     conn = get_connection()
 
@@ -216,7 +289,22 @@ def _load_days(meter, names, table):
             for hour in hours
         }
 
-        return {"days": sorted(days)}
+        # Separate MIN and MAX queries: each is a single index lookup
+        firsts, latests = [], []
+
+        for name in names:
+            where = f"FROM {table} WHERE meter = ? AND parameter = ?"
+            firsts.append(conn.execute(f"SELECT MIN(ts) {where}", (meter, name)).fetchone()[0])
+            latests.append(conn.execute(f"SELECT MAX(ts) {where}", (meter, name)).fetchone()[0])
+
+        firsts = [ts for ts in firsts if ts is not None]
+        latests = [ts for ts in latests if ts is not None]
+
+        return {
+            "days": sorted(days),
+            "first": min(firsts) if firsts else None,
+            "latest": max(latests) if latests else None
+        }
 
     finally:
         conn.close()
@@ -300,16 +388,67 @@ def get_days(meter: str, parameters: str):
     )
 
 
+# At most this many points per line; longer ranges are averaged
+MAX_SERIES_POINTS = 3000
+
+
+def _round(value, digits=4):
+    return None if value is None else round(value, digits)
+
+
+def _average_steps(rows, start, step):
+    """[[ts, value], ...] sorted by ts -> averages per step (60 = unchanged)."""
+
+    if step == 60:
+        return [[ts, _round(value)] for ts, value in rows]
+
+    result = []
+    bucket = total = count = None
+
+    for ts, value in rows:
+        b = _bucket(ts, start, step)
+
+        if b != bucket:
+            if bucket is not None:
+                result.append([bucket, _round(total / count) if count else None])
+            bucket, total, count = b, 0.0, 0
+
+        if value is not None:
+            total += value
+            count += 1
+
+    if bucket is not None:
+        result.append([bucket, _round(total / count) if count else None])
+
+    return result
+
+
 @app.get("/api/series")
-def get_series(meter: str, parameters: str, day: str):
+def get_series(
+    meter: str,
+    parameters: str,
+    day: str | None = None,
+    first: str | None = Query(None, alias="from"),
+    last: str | None = Query(None, alias="to"),
+    start: int | None = None,
+    end: int | None = None
+):
     """
-    Several parameters of one meter for one day (YYYY-MM-DD) in one response.
+    Several parameters of one meter for one day (day=YYYY-MM-DD), a range
+    of days (from=...&to=..., both included) or any window in Unix seconds
+    (start=...&end=..., end excluded) in one response.
 
     Each series is a list of [timestamp, value] pairs, to keep the JSON small.
+    Ranges longer than about two days are averaged: `step` gives the length of
+    one point in seconds (60 = the stored 1-minute values), and each timestamp
+    is the start of its step. `stats` (average, minimum, maximum, first and
+    latest value, number
+    of values) is always computed from the 1-minute values.
     """
 
     names = _split_parameters(parameters)
-    start, end = _day_bounds(day)
+    start, end, first_day, last_day = _range_bounds(day, first, last, start, end)
+    step = _choose_step(start, end, 60, MAX_SERIES_POINTS)
 
     conn = get_connection()
 
@@ -328,6 +467,7 @@ def get_series(meter: str, parameters: str, day: str):
         series = {}
 
         for name in names:
+            # One pass over the 1-minute values; reading them is the slow part
             rows = conn.execute(
                 "SELECT ts, avg FROM measurements_1min "
                 "WHERE meter = ? AND parameter = ? AND ts >= ? AND ts < ? "
@@ -335,15 +475,30 @@ def get_series(meter: str, parameters: str, day: str):
                 (meter, name, start, end)
             ).fetchall()
 
+            values = [value for _, value in rows if value is not None]
+
             series[name] = {
                 "unit": units.get(name, ""),
-                "data": [
-                    [ts, None if value is None else round(value, 4)]
-                    for ts, value in rows
-                ]
+                "data": _average_steps(rows, start, step),
+                "stats": {
+                    "count": len(values),
+                    "avg": _round(sum(values) / len(values)) if values else None,
+                    "min": _round(min(values)) if values else None,
+                    "max": _round(max(values)) if values else None,
+                    "first": _round(values[0]) if values else None,
+                    "latest": _round(values[-1]) if values else None
+                }
             }
 
-        return {"meter": meter, "day": day, "series": series}
+        return {
+            "meter": meter,
+            "from": first_day.isoformat(),
+            "to": last_day.isoformat(),
+            "start": start,
+            "end": end,
+            "step": step,
+            "series": series
+        }
 
     finally:
         conn.close()
@@ -413,17 +568,58 @@ def get_harmonic_days(meter: str, kind: str):
     )
 
 
+# At most this many points per harmonic line: up to 8 days stay 10-minute values
+MAX_HARMONIC_POINTS = 1200
+
+
+def _summary(values, fundamentals):
+    """Average and maximum of one order, absolute and in % of the fundamental."""
+
+    absolute = [v for v in values.values() if v is not None]
+    percent = [
+        v / fundamentals[ts] * 100
+        for ts, v in values.items()
+        if v is not None and (fundamentals.get(ts) or 0) > 0
+    ]
+
+    def stats(items):
+        if not items:
+            return None, None
+        return round(sum(items) / len(items), 5), round(max(items), 5)
+
+    avg, maximum = stats(absolute)
+    avg_pct, max_pct = stats(percent)
+
+    return {"avg": avg, "max": maximum, "avg_pct": avg_pct, "max_pct": max_pct}
+
+
 @app.get("/api/harmonics")
-def get_harmonics(meter: str, kind: str, day: str):
+def get_harmonics(
+    meter: str,
+    kind: str,
+    day: str | None = None,
+    first: str | None = Query(None, alias="from"),
+    last: str | None = Query(None, alias="to"),
+    start: int | None = None,
+    end: int | None = None
+):
     """
-    All harmonics of one kind for one meter and day (10-minute values).
+    All harmonics of one kind for one meter, for one day (day=YYYY-MM-DD),
+    a range of days (from=...&to=..., both included) or any window in Unix
+    seconds (start=...&end=..., end excluded).
 
     phases["L1"]["5"][k] is the 5th harmonic of L1 at timestamps[k]
-    (null if missing).
+    (null if missing). These are the 10-minute values (step = 600) for up to
+    about 8 days; longer ranges are averaged to coarser steps.
+
+    summary["L1"]["5"] holds average and maximum over the whole range,
+    absolute and in % of the fundamental, always from the 10-minute values.
+    `intervals` is the number of 10-minute intervals in the range.
     """
 
     spec = _harmonic_kind(kind)
-    start, end = _day_bounds(day)
+    start, end, first_day, last_day = _range_bounds(day, first, last, start, end)
+    step = _choose_step(start, end, 600, MAX_HARMONIC_POINTS)
     low, high = _prefix_range(spec["prefix"])
 
     conn = get_connection()
@@ -438,32 +634,74 @@ def get_harmonics(meter: str, kind: str, day: str):
     finally:
         conn.close()
 
-    timestamps = sorted({row["ts"] for row in rows})
+    # (phase, order) -> {ts: value}; parameter names are parsed once each
+    values = {}
+    keys = {}
+    raw_timestamps = set()
+
+    for parameter, ts, value in rows:
+        if parameter not in keys:
+            match = spec["pattern"].match(parameter)
+            keys[parameter] = (
+                (spec["phases"][match.group(1)], str(int(match.group(2))))
+                if match else None
+            )
+
+        key = keys[parameter]
+
+        if key is None:
+            continue
+
+        raw_timestamps.add(ts)
+        values.setdefault(key, {})[ts] = value
+
+    # Points of the time line: the 10-minute values, or averages of longer steps
+    if step == 600:
+        timestamps = sorted(raw_timestamps)
+    else:
+        timestamps = sorted({_bucket(ts, start, step) for ts in raw_timestamps})
+
     position = {ts: k for k, ts in enumerate(timestamps)}
 
     phases = {}
+    summary = {}
 
-    for parameter, ts, value in rows:
-        match = spec["pattern"].match(parameter)
+    for (phase, order), by_time in values.items():
+        fundamentals = values.get((phase, "1"), {})
+        summary.setdefault(phase, {})[order] = _summary(by_time, fundamentals)
 
-        if not match:
-            continue
+        if step == 600:
+            line = [None] * len(timestamps)
+            for ts, value in by_time.items():
+                line[position[ts]] = _round(value, 5)
+        else:
+            sums = [0.0] * len(timestamps)
+            counts = [0] * len(timestamps)
+            for ts, value in by_time.items():
+                if value is not None:
+                    k = position[_bucket(ts, start, step)]
+                    sums[k] += value
+                    counts[k] += 1
+            line = [
+                round(s / c, 5) if c else None
+                for s, c in zip(sums, counts)
+            ]
 
-        phase = spec["phases"][match.group(1)]
-        order = str(int(match.group(2)))
-
-        values = phases.setdefault(phase, {}).setdefault(
-            order, [None] * len(timestamps)
-        )
-        values[position[ts]] = None if value is None else round(value, 5)
+        phases.setdefault(phase, {})[order] = line
 
     return {
         "meter": meter,
         "kind": kind,
-        "day": day,
+        "from": first_day.isoformat(),
+        "to": last_day.isoformat(),
+        "start": start,
+        "end": end,
         "unit": spec["unit"],
+        "step": step,
+        "intervals": len(raw_timestamps),
         "timestamps": timestamps,
-        "phases": phases
+        "phases": phases,
+        "summary": summary
     }
 
 

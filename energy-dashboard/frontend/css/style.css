@@ -28,6 +28,16 @@
     --chart-text: #64748b;
     --chart-grid: rgba(0, 0, 0, 0.08);
     --total-line: #142b4a;
+    /* Meter colours of the compare screen, in this fixed order (colour-blind
+       checked; each meter keeps its colour when others are switched off) */
+    --meter-1: #257de0;
+    --meter-2: #f47230;
+    --meter-3: #00b894;
+    --meter-4: #f2a600;
+    --meter-5: #ee7fac;
+    --meter-6: #008a17;
+    --meter-7: #6a4ce2;
+    --meter-8: #ec4647;
     --ok: #22c55e;
     --warning: #f59e0b;
     --error: #ef4444;
@@ -55,6 +65,14 @@
     --chart-text: #a9b6c8;
     --chart-grid: rgba(255, 255, 255, 0.08);
     --total-line: #e2e8f0;
+    --meter-1: #338ced;
+    --meter-2: #e76624;
+    --meter-3: #00a888;
+    --meter-4: #d28e05;
+    --meter-5: #e24d8b;
+    --meter-6: #0aac23;
+    --meter-7: #9887ef;
+    --meter-8: #eb6263;
 }
 
 * {
@@ -195,6 +213,7 @@ body {
 
 .kpi-card,
 .day-navigation,
+.compare-summary,
 .chart-card {
     background: var(--card);
     border-radius: 12px;
@@ -206,6 +225,38 @@ footer {
     color: var(--text-faint);
     font-size: 12px;
     text-align: center;
+}
+
+
+/* ---------- Screen tabs ---------- */
+
+.screen-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+}
+
+.screen-tabs button {
+    border: none;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -1px;
+    background: none;
+    padding: 10px 18px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.screen-tabs button:hover {
+    color: var(--text);
+}
+
+.screen-tabs button.active {
+    color: var(--strong);
+    border-bottom-color: var(--blue);
 }
 
 
@@ -309,6 +360,59 @@ select {
 
 .day-navigation-header h2 {
     font-size: 18px;
+}
+
+.day-navigation-header {
+    flex-wrap: wrap;
+}
+
+.range-modes {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-right: auto;
+}
+
+.range-modes-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-label);
+}
+
+.range-modes-label + .segmented {
+    margin-right: 6px;
+}
+
+.custom-range {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.custom-range label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-label);
+}
+
+.custom-range input[type="datetime-local"] {
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--control);
+    color: var(--text);
+    font: inherit;
+    font-weight: normal;
+}
+
+.segmented button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
 }
 
 .day-arrows {
@@ -557,6 +661,263 @@ select {
 }
 
 
+/* ---------- Compare screen ---------- */
+
+.compare-selection {
+    grid-template-columns: repeat(2, minmax(170px, 1fr));
+    flex-basis: 520px;
+}
+
+.compare-summary {
+    padding: 22px 25px;
+    margin-bottom: 20px;
+}
+
+.compare-summary-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px 24px;
+    margin-bottom: 14px;
+}
+
+.compare-summary-header h3 {
+    font-size: 18px;
+}
+
+.compare-summary-header p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 5px;
+}
+
+.compare-meters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+.compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.compare-table th,
+.compare-table td {
+    padding: 11px 12px;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.compare-table th {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.compare-table td {
+    font-variant-numeric: tabular-nums;
+}
+
+.compare-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.compare-table th:first-child,
+.compare-table td:first-child,
+.compare-table .bar-cell,
+.compare-table .note-cell {
+    text-align: left;
+}
+
+.compare-table .meter-cell {
+    font-weight: 600;
+}
+
+.meter-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 8px;
+    background: var(--series-color);
+}
+
+.compare-table .bar-cell {
+    width: 24%;
+    min-width: 140px;
+}
+
+.bar-track {
+    height: 8px;
+}
+
+.bar-fill {
+    height: 100%;
+    min-width: 2px;
+    border-radius: 0 4px 4px 0;
+    background: var(--series-color);
+}
+
+.compare-table .note-cell {
+    color: var(--text-faint);
+    font-style: italic;
+}
+
+.compare-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.compare-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.compare-legend .swatch {
+    width: 16px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--series-color);
+}
+
+
+/* ---------- Compare-periods screen ---------- */
+
+.periods-modes {
+    margin-right: 0;
+}
+
+.period-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Quick selection and newest window: own rows below the header */
+.periods-presets {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    margin-bottom: 16px;
+}
+
+.preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.preset-chips button {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--control);
+    color: var(--text);
+    padding: 9px 18px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.preset-chips button:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+.preset-chips button.active {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: white;
+}
+
+.preset-chips button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.periods-hint {
+    font-size: 13px;
+    color: var(--text-faint);
+}
+
+.window-fields {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+}
+
+.period-cell input[type="date"],
+.period-cell input[type="datetime-local"] {
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--control);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+}
+
+.period-name {
+    font-weight: 600;
+}
+
+.period-name small {
+    display: block;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--text-faint);
+}
+
+.compare-table .remove-cell {
+    width: 1%;
+    text-align: center;
+}
+
+.remove-period {
+    border: none;
+    background: none;
+    color: var(--text-muted);
+    font-size: 18px;
+    line-height: 1;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.remove-period:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.remove-period:disabled {
+    visibility: hidden;
+}
+
+.add-period {
+    margin-top: 14px;
+    font-size: 13px;
+}
+
+.add-period:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1100px) {
@@ -577,7 +938,8 @@ select {
 }
 
 @media (max-width: 700px) {
-    .selection {
+    .selection,
+    .compare-selection {
         grid-template-columns: 1fr;
     }
 
