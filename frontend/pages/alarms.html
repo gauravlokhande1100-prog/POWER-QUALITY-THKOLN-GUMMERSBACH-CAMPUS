@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alarms — PQ Monitor</title>
+<link rel="stylesheet" href="/static/css/style.css?v=7">
+<style>
+.page-tabs {
+    display: flex; gap: 2px;
+    border-bottom: 1px solid rgba(0,230,118,0.12);
+    margin-bottom: 20px;
+}
+
+.tab-btn {
+    background: none; border: none; cursor: pointer;
+    padding: 10px 18px;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.72rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 1.5px;
+    color: #526070;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s;
+    margin-bottom: -1px;
+}
+
+.tab-btn:hover { color: #c8d6e5; }
+.tab-btn.active { color: #00e676; border-bottom-color: #00e676; }
+
+.events-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+
+.events-table th {
+    font-size: 0.58rem; text-transform: uppercase; letter-spacing: 1.2px;
+    color: #3a4f60; font-weight: 700; padding: 9px 12px;
+    border-bottom: 1px solid rgba(0,230,118,0.08);
+    background: #0d0d13; text-align: left;
+}
+
+.events-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(0,230,118,0.05);
+    color: #c8d6e5;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    vertical-align: middle;
+}
+
+.events-table tr:last-child td { border-bottom: none; }
+.events-table tr:hover td { background: rgba(0,230,118,0.03); }
+
+.ack-btn {
+    background: rgba(0,230,118,0.10); color: #00e676;
+    border: 1px solid rgba(0,230,118,0.25);
+    border-radius: 4px; padding: 3px 10px;
+    font-size: 0.65rem; font-weight: 700; cursor: pointer;
+    transition: background 0.15s; white-space: nowrap;
+}
+
+.ack-btn:hover { background: rgba(0,230,118,0.20); }
+.ack-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.ack-status-ok { color: #526070; font-size: 0.72rem; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="scada-wrap">
+  <!-- Sidebar -->
+  <aside class="scada-sidebar">
+    <div class="sidebar-brand">
+      <img src="/static/images/pragmatic-badge.png" class="sidebar-pragmatic-badge" alt="PES">
+      <div>
+        <div class="sidebar-brand-name">Pragmatic</div>
+        <div class="sidebar-brand-sub">Energy Solutions</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Monitor</div>
+      <a class="sidebar-link" data-page="dashboard" href="/"><span class="si">◉</span> Dashboard</a>
+      <a class="sidebar-link" data-page="history"   href="/history"><span class="si">⏱</span> History</a>
+      <a class="sidebar-link" data-page="harmonics" href="/harmonics"><span class="si">≋</span> Harmonics</a>
+      <div class="sidebar-section">Alerts</div>
+      <a class="sidebar-link" data-page="alarms" href="/alarms"><span class="si">⚠</span> Alarms <span class="alarm-badge" id="alarmBadge" hidden></span></a>
+      <div class="sidebar-section">Reports</div>
+      <a class="sidebar-link" data-page="reports"  href="/reports"><span class="si">≡</span> Reports</a>
+      <a class="sidebar-link" data-page="forecast" href="/forecast"><span class="si">↗</span> Forecast</a>
+      <div class="sidebar-section">System</div>
+      <a class="sidebar-link" data-page="admin" href="/admin"><span class="si">⚙</span> Admin</a>
+      <a class="sidebar-link" data-page="audit" href="/audit"><span class="si">☰</span> Audit</a>
+    </nav>
+    <div class="sidebar-footer">
+      <img src="/static/images/thkoeln-logo.png" alt="TH Köln" class="sidebar-thkoeln">
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="scada-main">
+    <div class="scada-topbar">
+      <div class="topbar-title">⚠ Alarms</div>
+      <div class="topbar-right">
+        <span class="status-dot" id="navDot"></span>
+        <span id="nav-username">–</span>
+        <span class="role-badge" id="nav-role"></span>
+        <span class="topbar-time" id="topbarClock">––:––:––</span>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="scada-content">
+
+      <div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:16px;">
+        <div>
+          <h1>Alarms</h1>
+          <p>EN 50160 threshold monitoring · auto-refreshes every 30 s</p>
+        </div>
+        <button class="btn btn-secondary" onclick="refreshCurrent()">↻ Refresh now</button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="page-tabs">
+        <button class="tab-btn active" id="tabBtnActive"  onclick="showTab('active')">⚠ Active Alarms</button>
+        <button class="tab-btn"        id="tabBtnHistory" onclick="showTab('history')">☰ Event History</button>
+      </div>
+
+      <!-- Active Alarms tab -->
+      <div id="tabActive">
+        <div id="alarmsContent">
+          <div class="chart-status">Loading alarms…</div>
+        </div>
+      </div>
+
+      <!-- Event History tab -->
+      <div id="tabHistory" hidden>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <div style="color:#526070; font-size:0.8rem;">Stored alarm events — most recent first</div>
+          <label style="font-size:0.78rem; color:#526070; display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" id="showAcked" onchange="loadEvents()"> Show acknowledged
+          </label>
+        </div>
+        <div class="card" id="eventsContent">
+          <div class="chart-status">Loading events…</div>
+        </div>
+      </div>
+
+    </div><!-- /scada-content -->
+  </div><!-- /scada-main -->
+</div><!-- /scada-wrap -->
+
+<script src="/static/js/auth.js?v=4"></script>
+<script src="/static/js/api.js?v=6"></script>
+<script>
+checkAuth();
+initNav();
+
+let _activeTab = "active";
+
+function showTab(tab) {
+    _activeTab = tab;
+    document.getElementById("tabActive").hidden  = tab !== "active";
+    document.getElementById("tabHistory").hidden = tab !== "history";
+    document.getElementById("tabBtnActive").classList.toggle("active",  tab === "active");
+    document.getElementById("tabBtnHistory").classList.toggle("active", tab === "history");
+    if (tab === "history") loadEvents();
+}
+
+function refreshCurrent() {
+    if (_activeTab === "active") loadAlarms();
+    else loadEvents();
+}
+
+// ── Active Alarms ──────────────────────────────────────────────────────────
+async function loadAlarms() {
+    const container = document.getElementById("alarmsContent");
+
+    try {
+        const data = await api.alarms();
+        if (!data) return;
+
+        if (data.count === 0) {
+            container.innerHTML = `
+                <div class="alarms-ok">
+                    ✓ No active alarms — all parameters within EN 50160 limits
+                </div>`;
+            return;
+        }
+
+        const rows = data.alarms.map(a => {
+            const rangeText = a.low !== null && a.high !== null
+                ? `${a.low} – ${a.high} ${a.unit}`
+                : a.high !== null
+                    ? `< ${a.high} ${a.unit}`
+                    : `> ${a.low} ${a.unit}`;
+
+            return `<tr>
+                <td><span class="severity-badge severity-${a.severity}">${a.severity.toUpperCase()}</span></td>
+                <td><strong>${a.meter}</strong></td>
+                <td>${a.label}</td>
+                <td><strong>${a.value} ${a.unit}</strong></td>
+                <td style="color:var(--text-muted)">${rangeText}</td>
+            </tr>`;
+        }).join("");
+
+        container.innerHTML = `
+            <div class="card">
+                <table class="alarms-table">
+                    <thead>
+                        <tr>
+                            <th>Severity</th>
+                            <th>Meter</th>
+                            <th>Parameter</th>
+                            <th>Current value</th>
+                            <th>Allowed range</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>`;
+
+    } catch (err) {
+        container.innerHTML = `<div class="chart-status">Failed to load alarms: ${err.message}</div>`;
+    }
+}
+
+// ── Event History ──────────────────────────────────────────────────────────
+async function loadEvents() {
+    const container = document.getElementById("eventsContent");
+    const showAcked = document.getElementById("showAcked").checked;
+    container.innerHTML = '<div class="chart-status" style="padding:20px">Loading…</div>';
+
+    try {
+        const data = await api.alarmEvents(showAcked);
+        if (!data) return;
+
+        if (!data.events || data.events.length === 0) {
+            container.innerHTML = `<div class="chart-status" style="padding:28px">` +
+                `No alarm events found${showAcked ? "" : " — try enabling 'Show acknowledged'"}</div>`;
+            return;
+        }
+
+        const rows = data.events.map(e => {
+            const ts = e.ts ? e.ts.replace("T", " ").slice(0, 19) : "–";
+            const range = e.condition === ">" ? `> ${e.threshold}` : `< ${e.threshold}`;
+            const ackCell = e.acknowledged
+                ? `<span class="ack-status-ok">✓ ${e.ack_by_name || "–"} · ${e.ack_at ? e.ack_at.slice(0, 16) : "–"}</span>`
+                : `<button class="ack-btn" onclick="acknowledgeEvent(${e.id}, this)">Acknowledge</button>`;
+
+            return `<tr id="evrow-${e.id}">
+                <td>${ts}</td>
+                <td><strong style="color:#00e676">${e.meter}</strong></td>
+                <td>${e.label || e.parameter}</td>
+                <td><strong>${e.value} ${e.unit || ""}</strong></td>
+                <td style="color:var(--text-muted); font-size:0.72rem">${range} ${e.unit || ""}</td>
+                <td><span class="severity-badge severity-${e.severity}">${(e.severity || "").toUpperCase()}</span></td>
+                <td>${ackCell}</td>
+            </tr>`;
+        }).join("");
+
+        container.innerHTML = `
+            <table class="events-table">
+                <thead>
+                    <tr>
+                        <th>Time (UTC)</th>
+                        <th>Meter</th>
+                        <th>Parameter</th>
+                        <th>Value</th>
+                        <th>Threshold</th>
+                        <th>Severity</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>`;
+
+    } catch (err) {
+        container.innerHTML = `<div class="chart-status">Failed: ${err.message}</div>`;
+    }
+}
+
+async function acknowledgeEvent(id, btn) {
+    btn.disabled = true;
+    btn.textContent = "…";
+    try {
+        await api.alarmAck(id);
+        const row = document.getElementById(`evrow-${id}`);
+        if (row) {
+            const td = row.cells[row.cells.length - 1];
+            td.innerHTML = '<span class="ack-status-ok">✓ Acknowledged</span>';
+        }
+    } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Acknowledge";
+        alert("Failed to acknowledge: " + err.message);
+    }
+}
+
+loadAlarms();
+setInterval(loadAlarms, 30_000);
+</script>
+</body>
+</html>

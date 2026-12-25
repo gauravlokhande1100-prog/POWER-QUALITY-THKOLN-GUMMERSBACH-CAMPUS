@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — PQ Monitor</title>
+<link rel="stylesheet" href="/static/css/style.css?v=7">
+</head>
+<body>
+
+<div class="scada-wrap">
+  <!-- Sidebar -->
+  <aside class="scada-sidebar">
+    <div class="sidebar-brand">
+      <img src="/static/images/pragmatic-badge.png" class="sidebar-pragmatic-badge" alt="PES">
+      <div>
+        <div class="sidebar-brand-name">Pragmatic</div>
+        <div class="sidebar-brand-sub">Energy Solutions</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Monitor</div>
+      <a class="sidebar-link" data-page="dashboard" href="/"><span class="si">◉</span> Dashboard</a>
+      <a class="sidebar-link" data-page="history"   href="/history"><span class="si">⏱</span> History</a>
+      <a class="sidebar-link" data-page="harmonics" href="/harmonics"><span class="si">≋</span> Harmonics</a>
+      <div class="sidebar-section">Alerts</div>
+      <a class="sidebar-link" data-page="alarms" href="/alarms"><span class="si">⚠</span> Alarms <span class="alarm-badge" id="alarmBadge" hidden></span></a>
+      <div class="sidebar-section">Reports</div>
+      <a class="sidebar-link" data-page="reports"  href="/reports"><span class="si">≡</span> Reports</a>
+      <a class="sidebar-link" data-page="forecast" href="/forecast"><span class="si">↗</span> Forecast</a>
+      <div class="sidebar-section">System</div>
+      <a class="sidebar-link" data-page="admin" href="/admin"><span class="si">⚙</span> Admin</a>
+      <a class="sidebar-link" data-page="audit" href="/audit"><span class="si">☰</span> Audit</a>
+    </nav>
+    <div class="sidebar-footer">
+      <img src="/static/images/thkoeln-logo.png" alt="TH Köln" class="sidebar-thkoeln">
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="scada-main">
+    <div class="scada-topbar">
+      <div class="topbar-title">⚙ Administration</div>
+      <div class="topbar-right">
+        <span id="nav-username">–</span>
+        <span class="role-badge" id="nav-role"></span>
+        <span class="topbar-time" id="topbarClock">––:––:––</span>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="scada-content">
+
+      <div class="page-header">
+        <h1>User Administration</h1>
+        <p>Manage user accounts and roles</p>
+      </div>
+
+<div id="adminContent"><div class="chart-status">Loading…</div></div>
+
+    </div><!-- /scada-content -->
+  </div><!-- /scada-main -->
+</div><!-- /scada-wrap -->
+
+<script src="/static/js/auth.js?v=4"></script>
+<script src="/static/js/api.js?v=6"></script>
+<script>
+checkAuth();
+initNav();
+
+const currentUser = getUser();
+
+// ── Password complexity rules (mirrors backend auth/service.py) ───────────────
+const _PW_RULES = [
+    { re: /.{8,}/,                              label: "8+ chars"   },
+    { re: /[A-Z]/,                              label: "Uppercase"  },
+    { re: /[a-z]/,                              label: "Lowercase"  },
+    { re: /\d/,                                 label: "Number"     },
+    { re: /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?\/~`]/, label: "Special" },
+];
+
+function _pwAllMet(pw) {
+    return _PW_RULES.every(r => r.re.test(pw));
+}
+
+function _pwStrengthHtml(pw) {
+    return _PW_RULES.map(r => {
+        const met = r.re.test(pw);
+        return `<span style="font-size:0.65rem;font-weight:700;padding:2px 8px;border-radius:4px;white-space:nowrap;
+                    ${met
+                        ? 'background:rgba(0,230,118,0.12);color:#00e676;border:1px solid rgba(0,230,118,0.28);'
+                        : 'background:rgba(255,79,79,0.07);color:#526070;border:1px solid rgba(255,79,79,0.14);'
+                    }">${met ? '✓' : '✗'} ${r.label}</span>`;
+    }).join('');
+}
+
+function pwChk(inputId, barId) {
+    const pw  = document.getElementById(inputId)?.value || "";
+    const bar = document.getElementById(barId);
+    if (bar) bar.innerHTML = _pwStrengthHtml(pw);
+}
+
+// ── Admin access guard ────────────────────────────────────────────────────────
+if (currentUser && currentUser.role !== "Admin") {
+    document.getElementById("adminContent").innerHTML = `
+        <div class="placeholder-card">
+            <div class="placeholder-icon">🔒</div>
+            <h2>Access Denied</h2>
+            <p>This page is only available to Admins.</p>
+        </div>`;
+} else {
+    loadUsers();
+}
+
+// ── Load + render user table ──────────────────────────────────────────────────
+async function loadUsers() {
+    const container = document.getElementById("adminContent");
+    try {
+        const [usersResult, reqResult] = await Promise.allSettled([api.users(), api.resetRequests()]);
+        const users    = usersResult.status === "fulfilled"  ? usersResult.value  : [];
+        const requests = reqResult.status   === "fulfilled"  ? reqResult.value    : [];
+
+        const rows = (users || []).map(u => {
+            const isSelf = u.username === currentUser?.username;
+            const lockBadge = u.is_locked
+                ? `<span style="font-size:0.7rem;background:rgba(248,113,113,0.15);color:#f87171;border:1px solid rgba(248,113,113,0.3);border-radius:4px;padding:1px 6px;margin-left:6px;">🔒 Locked</span>`
+                : (u.failed_attempts > 0
+                    ? `<span style="font-size:0.7rem;color:#fb923c;margin-left:6px;">${u.failed_attempts}/3 attempts</span>`
+                    : "");
+            const uid = escHtml(u.username);
+            return `
+            <tr>
+                <td>${escHtml(u.username)}${isSelf ? ' <span style="font-size:0.75rem;color:var(--text-muted)">(you)</span>' : ""}${lockBadge}</td>
+                <td><span class="role-badge role-${u.role.toLowerCase()}">${u.role}</span></td>
+                <td style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    ${u.is_locked ? `<button class="btn-load" onclick="unlockUser('${uid}')">🔓 Unlock</button>` : ""}
+                    <button class="btn-secondary" onclick="showResetPassword('${uid}')">Reset Password</button>
+                    ${isSelf ? "" : `<button class="btn-danger" onclick="deleteUser('${uid}')">Delete</button>`}
+                </td>
+            </tr>
+            <tr id="reset-row-${uid}" style="display:none;">
+                <td colspan="3" style="padding:12px 14px;background:rgba(0,230,118,0.04);border-top:none;">
+                    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                        <input type="password" id="reset-pw-${uid}"
+                               placeholder="New password — min 8 chars, upper, lower, number, special"
+                               autocomplete="new-password"
+                               oninput="pwChk('reset-pw-${uid}','reset-str-${uid}')"
+                               style="flex:1;min-width:220px;padding:7px 10px;border-radius:5px;
+                                      border:1px solid #334155;background:#0d1117;color:#fff;font-size:0.85rem;">
+                        <button class="btn-load" onclick="doResetPassword('${uid}')">Save</button>
+                        <button class="btn-secondary" onclick="hideResetPassword('${uid}')">Cancel</button>
+                        <span id="reset-status-${uid}" style="font-size:0.8rem;"></span>
+                    </div>
+                    <div id="reset-str-${uid}" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+                </td>
+            </tr>`;
+        }).join("");
+
+        const reqRows = (requests || []).map(r => {
+            const rid = r.id;
+            const ruid = escHtml(r.username);
+            return `
+            <tr>
+                <td><strong>${ruid}</strong></td>
+                <td style="color:var(--text-muted);font-size:.85rem;">${r.requested_at}</td>
+                <td style="color:var(--text-muted);font-size:.85rem;">${r.ip_address || '–'}</td>
+                <td>
+                    <button class="btn-load" onclick="showResolveRequest(${rid}, '${ruid}')">Reset Password</button>
+                </td>
+            </tr>
+            <tr id="resolve-row-${rid}" style="display:none;">
+                <td colspan="4" style="padding:12px 14px;background:rgba(0,230,118,0.04);border-top:none;">
+                    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                        <input type="password" id="resolve-pw-${rid}"
+                               placeholder="New password for ${ruid}"
+                               autocomplete="new-password"
+                               oninput="pwChk('resolve-pw-${rid}','resolve-str-${rid}')"
+                               style="flex:1;min-width:220px;padding:7px 10px;border-radius:5px;
+                                      border:1px solid #334155;background:#0d1117;color:#fff;font-size:0.85rem;">
+                        <button class="btn-load" onclick="doResolveRequest(${rid})">Save & Resolve</button>
+                        <button class="btn-secondary" onclick="hideResolveRequest(${rid})">Cancel</button>
+                        <span id="resolve-status-${rid}" style="font-size:0.8rem;"></span>
+                    </div>
+                    <div id="resolve-str-${rid}" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+                </td>
+            </tr>`;
+        }).join("");
+
+        const reqBody = (requests && requests.length)
+            ? `<table class="users-table">
+                    <thead><tr><th>Username</th><th>Requested At</th><th>IP Address</th><th></th></tr></thead>
+                    <tbody>${reqRows}</tbody>
+               </table>`
+            : `<div style="color:var(--text-muted);font-size:0.88rem;padding:8px 0;">No pending reset requests.</div>`;
+
+        const reqSection = `
+            <div class="card" style="margin-bottom:24px;border-color:rgba(251,191,36,0.3);">
+                <div class="chart-card-header" style="margin-bottom:16px;">
+                    <h3 style="color:#fbbf24;">⚠ Pending Password Reset Requests
+                        ${requests && requests.length
+                            ? `<span style="font-size:0.8rem;font-weight:400;color:var(--text-muted)">(${requests.length})</span>`
+                            : ""}
+                    </h3>
+                </div>
+                ${reqBody}
+            </div>`;
+
+        container.innerHTML = `
+            <div class="card" style="margin-bottom:24px;">
+                <div class="chart-card-header" style="margin-bottom:16px;">
+                    <h3>Users</h3>
+                </div>
+                <table class="users-table">
+                    <thead><tr><th>Username</th><th>Role</th><th></th></tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+
+            ${reqSection}
+
+            <div class="chart-card">
+                <div class="chart-card-header" style="margin-bottom:16px;">
+                    <h3>Create New User</h3>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end;">
+                    <div class="control-group">
+                        <label for="newUsername">Username</label>
+                        <input type="text" id="newUsername" placeholder="e.g. johndoe" autocomplete="off">
+                    </div>
+                    <div class="control-group">
+                        <label for="newPassword">Password</label>
+                        <input type="password" id="newPassword"
+                               placeholder="Min 8 · A-Z · a-z · 0-9 · special"
+                               autocomplete="new-password"
+                               oninput="pwChk('newPassword','pw-str-new')">
+                    </div>
+                    <div class="control-group">
+                        <label for="newRole">Role</label>
+                        <select id="newRole">
+                            <option value="Viewer" selected>Viewer</option>
+                            <option value="Operator">Operator</option>
+                            <option value="Admin">Admin</option>
+                        </select>
+                    </div>
+                    <div class="control-group" style="justify-content:flex-end;">
+                        <button class="btn-load" id="createBtn" onclick="createUser()">Create User</button>
+                    </div>
+                </div>
+                <div id="pw-str-new" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;"></div>
+                <div class="chart-status" id="createStatus" style="margin-top:10px;"></div>
+            </div>`;
+
+        // Show initial (all-unmet) strength pills so requirements are visible immediately
+        pwChk("newPassword", "pw-str-new");
+
+    } catch (err) {
+        container.innerHTML = `<div class="chart-status">Failed to load users: ${escHtml(err.message)}</div>`;
+    }
+}
+
+// ── Create user ───────────────────────────────────────────────────────────────
+async function createUser() {
+    const username = document.getElementById("newUsername").value.trim();
+    const password = document.getElementById("newPassword").value;
+    const role     = document.getElementById("newRole").value;
+    const status   = document.getElementById("createStatus");
+    const btn      = document.getElementById("createBtn");
+
+    if (!username || !password) {
+        status.style.color = "#ef4444";
+        status.textContent = "Username and password are required.";
+        return;
+    }
+
+    if (!_pwAllMet(password)) {
+        status.style.color = "#ef4444";
+        status.textContent = "Password does not meet complexity requirements — check the indicators above.";
+        pwChk("newPassword", "pw-str-new");
+        return;
+    }
+
+    btn.disabled = true;
+    status.style.color = "var(--text-muted)";
+    status.textContent = "Creating…";
+
+    try {
+        await api.createUser(username, password, role);
+        status.style.color = "#00e676";
+        status.textContent = `User "${username}" created successfully.`;
+        document.getElementById("newUsername").value = "";
+        document.getElementById("newPassword").value = "";
+        document.getElementById("newRole").value = "Viewer";
+        document.getElementById("pw-str-new").innerHTML = "";
+        loadUsers();
+    } catch (err) {
+        status.style.color = "#ef4444";
+        status.textContent = "Error: " + (err.message || "Unknown error");
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// ── Delete / unlock ───────────────────────────────────────────────────────────
+async function deleteUser(username) {
+    if (!confirm(`Delete user "${username}"? This cannot be undone.`)) return;
+    try {
+        await api.deleteUser(username);
+        loadUsers();
+    } catch (err) {
+        alert("Failed to delete user: " + (err.message || "Unknown error"));
+    }
+}
+
+async function unlockUser(username) {
+    try {
+        await api.unlockUser(username);
+        loadUsers();
+    } catch (err) {
+        alert("Failed to unlock: " + (err.message || "Unknown error"));
+    }
+}
+
+// ── Reset password ────────────────────────────────────────────────────────────
+function showResetPassword(username) {
+    document.getElementById(`reset-row-${username}`).style.display = "";
+    document.getElementById(`reset-pw-${username}`).focus();
+    pwChk(`reset-pw-${username}`, `reset-str-${username}`);
+}
+
+function hideResetPassword(username) {
+    document.getElementById(`reset-row-${username}`).style.display = "none";
+    document.getElementById(`reset-pw-${username}`).value = "";
+    document.getElementById(`reset-status-${username}`).textContent = "";
+    document.getElementById(`reset-str-${username}`).innerHTML = "";
+}
+
+async function doResetPassword(username) {
+    const pw     = document.getElementById(`reset-pw-${username}`).value;
+    const status = document.getElementById(`reset-status-${username}`);
+
+    if (!pw) {
+        status.style.color = "#ef4444";
+        status.textContent = "Enter a password.";
+        return;
+    }
+
+    if (!_pwAllMet(pw)) {
+        status.style.color = "#ef4444";
+        status.textContent = "Password does not meet complexity requirements.";
+        pwChk(`reset-pw-${username}`, `reset-str-${username}`);
+        return;
+    }
+
+    try {
+        await api.changePassword(username, pw);
+        status.style.color = "#00e676";
+        status.textContent = "Password updated.";
+        setTimeout(() => hideResetPassword(username), 1500);
+    } catch (err) {
+        status.style.color = "#ef4444";
+        status.textContent = "Error: " + (err.message || "Unknown error");
+    }
+}
+
+// ── Resolve reset requests ────────────────────────────────────────────────────
+function showResolveRequest(id, username) {
+    document.getElementById(`resolve-row-${id}`).style.display = "";
+    document.getElementById(`resolve-pw-${id}`).focus();
+    pwChk(`resolve-pw-${id}`, `resolve-str-${id}`);
+}
+
+function hideResolveRequest(id) {
+    document.getElementById(`resolve-row-${id}`).style.display = "none";
+    document.getElementById(`resolve-pw-${id}`).value = "";
+    document.getElementById(`resolve-status-${id}`).textContent = "";
+    document.getElementById(`resolve-str-${id}`).innerHTML = "";
+}
+
+async function doResolveRequest(id) {
+    const pw     = document.getElementById(`resolve-pw-${id}`).value;
+    const status = document.getElementById(`resolve-status-${id}`);
+
+    if (!pw) {
+        status.style.color = "#ef4444";
+        status.textContent = "Enter a password.";
+        return;
+    }
+    if (!_pwAllMet(pw)) {
+        status.style.color = "#ef4444";
+        status.textContent = "Password does not meet complexity requirements.";
+        pwChk(`resolve-pw-${id}`, `resolve-str-${id}`);
+        return;
+    }
+
+    try {
+        const result = await api.resolveResetRequest(id, pw);
+        status.style.color = "#00e676";
+        status.textContent = `Password reset for "${result.username}". Request resolved.`;
+        setTimeout(() => loadUsers(), 1500);
+    } catch (err) {
+        status.style.color = "#ef4444";
+        status.textContent = "Error: " + (err.message || "Unknown error");
+    }
+}
+
+// ── Utility ───────────────────────────────────────────────────────────────────
+function escHtml(str) {
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+</script>
+</body>
+</html>

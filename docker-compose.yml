@@ -1,0 +1,38 @@
+services:
+
+  # --------------------------------------------------
+  # Phase 1 — Continuous data acquisition
+  # Polls Sciebo every 60s, writes to energy.db
+  # energy.db lives in a named volume (Linux ext4) so SQLite WAL mode works.
+  # Source code and downloads/ are bind-mounted from the host for easy editing.
+  # --------------------------------------------------
+  sync:
+    build: ./database
+    restart: always
+    volumes:
+      - ./database:/app         # source code + downloads/ (temporary files, no locking)
+      - db_data:/data           # energy.db — Linux filesystem, WAL mode works here
+    environment:
+      - PQ_MONITOR_DB=/data/energy.db
+    env_file: .env
+
+  # --------------------------------------------------
+  # Phase 2 — Backend API
+  # Serves /api/* and all frontend pages on port 8000
+  # --------------------------------------------------
+  api:
+    build: ./backend
+    restart: always
+    ports:
+      - "8000:8000"
+    volumes:
+      - db_data:/data           # shared energy.db (rw — backend writes sessions/audit)
+      - ./frontend:/frontend    # backend serves frontend static files
+    environment:
+      - PQ_MONITOR_DB=/data/energy.db
+    env_file: .env
+    depends_on:
+      - sync
+
+volumes:
+  db_data:                      # Docker-managed volume — survives container restarts

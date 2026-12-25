@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cloudflare Setup Log — ITS PQ Monitor</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 11pt;
+    color: #1a1a2e;
+    background: #fff;
+    padding: 40px;
+    max-width: 900px;
+    margin: auto;
+  }
+
+  .cover {
+    text-align: center;
+    padding: 60px 0 40px;
+    border-bottom: 3px solid #0a3d62;
+    margin-bottom: 40px;
+  }
+
+  .cover h1 { font-size: 24pt; color: #0a3d62; margin-bottom: 8px; }
+  .cover h2 { font-size: 14pt; font-weight: normal; color: #444; margin-bottom: 24px; }
+  .cover .meta { font-size: 10pt; color: #666; line-height: 1.8; }
+  .cover .badge {
+    display: inline-block;
+    background: #0a3d62;
+    color: white;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 9pt;
+    margin-top: 12px;
+  }
+
+  h2.section {
+    font-size: 14pt;
+    color: #0a3d62;
+    border-left: 5px solid #0a3d62;
+    padding-left: 12px;
+    margin: 36px 0 16px;
+  }
+
+  h3.subsection {
+    font-size: 11pt;
+    color: #1a5276;
+    margin: 24px 0 10px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #d5e8f0;
+  }
+
+  p { line-height: 1.7; color: #333; margin-bottom: 10px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 10.5pt;
+  }
+
+  th { background: #0a3d62; color: white; padding: 10px 14px; text-align: left; }
+  td { padding: 9px 14px; border-bottom: 1px solid #e0eaf2; }
+  tr:nth-child(even) td { background: #f5f9fc; }
+
+  .arch-box {
+    background: #1a1a2e;
+    color: #00e676;
+    font-family: 'Courier New', monospace;
+    font-size: 9.5pt;
+    padding: 20px;
+    border-radius: 6px;
+    margin: 16px 0;
+    line-height: 1.8;
+    white-space: pre;
+  }
+
+  .info-box {
+    background: #eaf4fb;
+    border-left: 4px solid #1a5276;
+    padding: 14px 18px;
+    margin: 20px 0;
+    border-radius: 4px;
+  }
+
+  .info-box strong { color: #0a3d62; }
+
+  .warn-box {
+    background: #fef9e7;
+    border-left: 4px solid #f39c12;
+    padding: 14px 18px;
+    margin: 20px 0;
+    border-radius: 4px;
+  }
+
+  .warn-box strong { color: #d35400; }
+
+  .success-box {
+    background: #d4efdf;
+    border-left: 4px solid #1e8449;
+    padding: 14px 18px;
+    margin: 20px 0;
+    border-radius: 4px;
+  }
+
+  .success-box strong { color: #1e8449; }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 9pt;
+    font-weight: bold;
+  }
+
+  .tag.green  { background: #d4efdf; color: #1e8449; }
+  .tag.red    { background: #fadbd8; color: #c0392b; }
+  .tag.orange { background: #fdebd0; color: #d35400; }
+  .tag.blue   { background: #d6eaf8; color: #1a5276; }
+
+  .step {
+    display: flex;
+    align-items: flex-start;
+    margin: 12px 0;
+    gap: 14px;
+  }
+
+  .step-num {
+    background: #0a3d62;
+    color: white;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10pt;
+    font-weight: bold;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .step-num.done { background: #1e8449; }
+
+  .step-content { flex: 1; }
+  .step-content strong { color: #0a3d62; }
+
+  code {
+    background: #f0f4f8;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-family: 'Courier New', monospace;
+    font-size: 9.5pt;
+    color: #c0392b;
+  }
+
+  .footer {
+    margin-top: 60px;
+    padding-top: 16px;
+    border-top: 2px solid #0a3d62;
+    text-align: center;
+    font-size: 9pt;
+    color: #888;
+  }
+
+  @media print {
+    body { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <h1>Cloudflare Setup Log</h1>
+  <h2>What was done, what is pending — ITS PQ Monitor</h2>
+  <div class="meta">
+    Project: GM Campus Power Quality System<br>
+    Team: Gaurav Lokhande · Krishnapriya Nair · Hanna Pohl<br>
+    Supervisors: Prof. Dr. Michael Freiburg · Prof. Dr. Felix Hackelöer<br>
+    Setup Date: 25 December 2026
+  </div>
+  <div class="badge">Phase 4 — Cloudflare Implementation</div>
+</div>
+
+
+<!-- SECTION 1: WHAT WAS DONE TODAY -->
+<h2 class="section">1. What Was Done Today</h2>
+
+<div class="step">
+  <div class="step-num done">1</div>
+  <div class="step-content">
+    <strong>Created Cloudflare account</strong><br>
+    Free account at cloudflare.com — no credit card required.
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num done">2</div>
+  <div class="step-content">
+    <strong>Installed cloudflared on laptop</strong><br>
+    <code>winget install Cloudflare.cloudflared</code><br>
+    Version installed: 2026.12.2 (Windows AMD64)
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num done">3</div>
+  <div class="step-content">
+    <strong>Created named tunnel via Cloudflare dashboard</strong><br>
+    Tunnel name: <code>pragmatic-thkoeln-pq-monitor</code><br>
+    Tunnel ID: <code>ef785314-cd39-4f11-a315-ce23835e38c7</code><br>
+    Edge locations: Frankfurt (fra21, dus01, dus02, fra24)
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num done">4</div>
+  <div class="step-content">
+    <strong>Installed cloudflared as Windows service</strong><br>
+    <code>cloudflared.exe service install &lt;token&gt;</code><br>
+    Service name: Cloudflared — auto-starts with Windows
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num done">5</div>
+  <div class="step-content">
+    <strong>Tested quick tunnel (temporary URL)</strong><br>
+    <code>cloudflared tunnel --url http://localhost:8000</code><br>
+    URL generated: <code>https://peer-tear-checked-ship.trycloudflare.com</code><br>
+    Dashboard successfully loaded on phone via this URL.
+  </div>
+</div>
+
+
+<!-- SECTION 2: TUNNEL DETAILS -->
+<h2 class="section">2. Tunnel Details</h2>
+
+<table>
+  <tr><th>Property</th><th>Value</th></tr>
+  <tr><td>Tunnel name</td><td>pragmatic-thkoeln-pq-monitor</td></tr>
+  <tr><td>Tunnel ID</td><td>ef785314-cd39-4f11-a315-ce23835e38c7</td></tr>
+  <tr><td>Type</td><td>cloudflared</td></tr>
+  <tr><td>Architecture</td><td>windows_amd64</td></tr>
+  <tr><td>Edge locations</td><td>Frankfurt — fra21, dus01, dus02, fra24</td></tr>
+  <tr><td>Status</td><td><span class="tag green">Healthy</span></td></tr>
+  <tr><td>Credentials location</td><td>C:\Users\Gaurav\.cloudflared\</td></tr>
+</table>
+
+<div class="warn-box">
+  <strong>Security:</strong> Never share the tunnel token publicly. The credentials file at
+  <code>C:\Users\Gaurav\.cloudflared\</code> should only be shared with KP and Hanna via
+  a secure channel when setting up the redundant 3-machine setup.
+</div>
+
+
+<!-- SECTION 3: URL TYPES -->
+<h2 class="section">3. URL Types — Temporary vs Permanent</h2>
+
+<table>
+  <tr><th>Type</th><th>URL Example</th><th>Permanent?</th><th>Requires</th></tr>
+  <tr>
+    <td>Quick tunnel</td>
+    <td>https://peer-tear-checked-ship.trycloudflare.com</td>
+    <td><span class="tag red">No — changes every time</span></td>
+    <td>Nothing — just run the command</td>
+  </tr>
+  <tr>
+    <td>Named tunnel (no domain)</td>
+    <td>https://abc123.cfargotunnel.com</td>
+    <td><span class="tag green">Yes — never changes</span></td>
+    <td>Free Cloudflare account + route config</td>
+  </tr>
+  <tr>
+    <td>Named tunnel (custom domain)</td>
+    <td>https://pqmonitor.com</td>
+    <td><span class="tag green">Yes — professional URL</span></td>
+    <td>Domain (~€8/year) + Cloudflare DNS</td>
+  </tr>
+</table>
+
+<div class="info-box">
+  <strong>Current status:</strong> Using quick tunnel for testing. Named tunnel is created
+  but no route is configured yet — requires a domain. Next step is to either buy a domain
+  or find another way to get a permanent URL.
+</div>
+
+
+<!-- SECTION 4: HOW TO START THE TUNNEL -->
+<h2 class="section">4. How to Start the Tunnel</h2>
+
+<h3 class="subsection">4.1 Quick Tunnel (Testing — temporary URL)</h3>
+<p>Make sure Docker is running first, then:</p>
+<div class="arch-box">docker compose up -d
+cloudflared tunnel --url http://localhost:8000</div>
+<p>Cloudflare prints a URL — open it on phone. Works until terminal is closed.</p>
+
+<h3 class="subsection">4.2 Named Tunnel Service (Auto-starts with Windows)</h3>
+<p>The cloudflared service was installed and starts automatically with Windows:</p>
+<div class="arch-box"># Check status
+net start cloudflared
+
+# Stop
+net stop cloudflared
+
+# Start
+net start cloudflared</div>
+
+<div class="warn-box">
+  <strong>Note:</strong> The named tunnel service is running but has no route configured yet.
+  It won't serve traffic until a public hostname route is added in the Cloudflare dashboard.
+</div>
+
+
+<!-- SECTION 5: WHAT IS REMAINING -->
+<h2 class="section">5. What is Remaining</h2>
+
+<div class="step">
+  <div class="step-num">1</div>
+  <div class="step-content">
+    <strong>Get a permanent URL for the named tunnel</strong><br>
+    Either buy a domain (~€8/year on Cloudflare Registrar) or find a free subdomain solution.
+    Without this, the URL changes every time.
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">2</div>
+  <div class="step-content">
+    <strong>Add a route in Cloudflare dashboard</strong><br>
+    Networking → Tunnels → pragmatic-thkoeln-pq-monitor → Add route → point to
+    <code>http://localhost:8000</code>
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">3</div>
+  <div class="step-content">
+    <strong>Set up Cloudflare Zero Trust</strong><br>
+    Add team emails (Gaurav, KP, Hanna) so only they can access the dashboard URL.
+    Currently the quick tunnel URL is public — anyone with the link can reach the login page.
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">4</div>
+  <div class="step-content">
+    <strong>Share tunnel credentials with KP and Hanna</strong><br>
+    So they can run the same tunnel on their laptops for the redundant 3-machine setup.
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">5</div>
+  <div class="step-content">
+    <strong>Move to Oracle VM (after supervisor approval)</strong><br>
+    Same tunnel setup, just moved from laptop to Oracle VM. URL stays the same.
+    Dashboard becomes 24/7 without needing any laptop on.
+  </div>
+</div>
+
+
+<!-- SECTION 6: CURRENT FLOW -->
+<h2 class="section">6. Current Working Flow</h2>
+
+<div class="arch-box">Sciebo (cloud)
+    ↓ WebDAV every 60s
+sync container (Docker)
+    ↓ writes
+energy.db (Docker volume)
+    ↓ reads
+api container (Docker) → localhost:8000
+    ↓
+cloudflared tunnel
+    ↓
+Cloudflare network (Frankfurt)
+    ↓
+https://peer-tear-checked-ship.trycloudflare.com  ← temporary
+    ↓
+Phone / Browser (anywhere in the world) ✓</div>
+
+<div class="success-box">
+  <strong>Working as of 25 December 2026:</strong> Dashboard is accessible on phone via
+  the Cloudflare URL as long as the laptop is on and cloudflared is running.
+  Login works with admin/operator/viewer credentials.
+</div>
+
+
+<!-- SECTION 7: CREDENTIALS -->
+<h2 class="section">7. Login Credentials</h2>
+
+<table>
+  <tr><th>Username</th><th>Password</th><th>Role</th></tr>
+  <tr><td>admin</td><td>Admin@1234</td><td>Admin — full access</td></tr>
+  <tr><td>operator</td><td>Operator@1</td><td>Operator — data + alarms</td></tr>
+  <tr><td>viewer</td><td>Viewer@123</td><td>Viewer — read only</td></tr>
+</table>
+
+<div class="warn-box">
+  <strong>Note:</strong> Account locks after 10 failed login attempts (increased from 3
+  on 25 Dec 2026 to prevent accidental lockout during testing). To unlock — restart
+  the api container: <code>docker compose restart api</code>
+</div>
+
+
+<!-- FOOTER -->
+<div class="footer">
+  ITS Power Quality Monitor · TH Köln Campus Gummersbach · 2026/27 Winter Semester<br>
+  Phase 4 — Cloudflare Implementation Log · 25 December 2026
+</div>
+
+</body>
+</html>

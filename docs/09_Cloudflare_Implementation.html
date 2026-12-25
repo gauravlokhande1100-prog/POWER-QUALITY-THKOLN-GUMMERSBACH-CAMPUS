@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cloudflare Implementation — ITS PQ Monitor</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 11pt;
+    color: #1a1a2e;
+    background: #fff;
+    padding: 40px;
+    max-width: 900px;
+    margin: auto;
+  }
+
+  .cover {
+    text-align: center;
+    padding: 60px 0 40px;
+    border-bottom: 3px solid #0a3d62;
+    margin-bottom: 40px;
+  }
+
+  .cover h1 { font-size: 24pt; color: #0a3d62; margin-bottom: 8px; }
+  .cover h2 { font-size: 14pt; font-weight: normal; color: #444; margin-bottom: 24px; }
+  .cover .meta { font-size: 10pt; color: #666; line-height: 1.8; }
+  .cover .badge {
+    display: inline-block;
+    background: #0a3d62;
+    color: white;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 9pt;
+    margin-top: 12px;
+  }
+
+  h2.section {
+    font-size: 14pt;
+    color: #0a3d62;
+    border-left: 5px solid #0a3d62;
+    padding-left: 12px;
+    margin: 36px 0 16px;
+  }
+
+  h3.subsection {
+    font-size: 11pt;
+    color: #1a5276;
+    margin: 24px 0 10px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #d5e8f0;
+  }
+
+  p { line-height: 1.7; color: #333; margin-bottom: 10px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 10.5pt;
+  }
+
+  th { background: #0a3d62; color: white; padding: 10px 14px; text-align: left; }
+  td { padding: 9px 14px; border-bottom: 1px solid #e0eaf2; }
+  tr:nth-child(even) td { background: #f5f9fc; }
+
+  .arch-box {
+    background: #1a1a2e;
+    color: #00e676;
+    font-family: 'Courier New', monospace;
+    font-size: 9.5pt;
+    padding: 20px;
+    border-radius: 6px;
+    margin: 16px 0;
+    line-height: 1.8;
+    white-space: pre;
+  }
+
+  .info-box {
+    background: #eaf4fb;
+    border-left: 4px solid #1a5276;
+    padding: 14px 18px;
+    margin: 20px 0;
+    border-radius: 4px;
+  }
+
+  .info-box strong { color: #0a3d62; }
+
+  .warn-box {
+    background: #fef9e7;
+    border-left: 4px solid #f39c12;
+    padding: 14px 18px;
+    margin: 20px 0;
+    border-radius: 4px;
+  }
+
+  .warn-box strong { color: #d35400; }
+
+  .success-box {
+    background: #d4efdf;
+    border-left: 4px solid #1e8449;
+    padding: 14px 18px;
+    margin: 20px 0;
+    border-radius: 4px;
+  }
+
+  .success-box strong { color: #1e8449; }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 9pt;
+    font-weight: bold;
+  }
+
+  .tag.green  { background: #d4efdf; color: #1e8449; }
+  .tag.red    { background: #fadbd8; color: #c0392b; }
+  .tag.orange { background: #fdebd0; color: #d35400; }
+  .tag.blue   { background: #d6eaf8; color: #1a5276; }
+
+  .step {
+    display: flex;
+    align-items: flex-start;
+    margin: 12px 0;
+    gap: 14px;
+  }
+
+  .step-num {
+    background: #0a3d62;
+    color: white;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10pt;
+    font-weight: bold;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .step-content { flex: 1; }
+  .step-content strong { color: #0a3d62; }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin: 16px 0;
+  }
+
+  .col-box {
+    border: 1px solid #d5e8f0;
+    border-radius: 6px;
+    padding: 16px;
+  }
+
+  .col-box h4 {
+    color: #0a3d62;
+    margin-bottom: 10px;
+    font-size: 11pt;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #d5e8f0;
+  }
+
+  .col-box ul { padding-left: 18px; }
+  .col-box ul li { margin: 6px 0; line-height: 1.5; color: #333; }
+
+  .footer {
+    margin-top: 60px;
+    padding-top: 16px;
+    border-top: 2px solid #0a3d62;
+    text-align: center;
+    font-size: 9pt;
+    color: #888;
+  }
+
+  code {
+    background: #f0f4f8;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-family: 'Courier New', monospace;
+    font-size: 9.5pt;
+    color: #c0392b;
+  }
+
+  @media print {
+    body { padding: 20px; }
+    .two-col { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <h1>Cloudflare Implementation</h1>
+  <h2>System ON vs System OFF — ITS PQ Monitor</h2>
+  <div class="meta">
+    Project: GM Campus Power Quality System<br>
+    Team: Gaurav Lokhande · Krishnapriya Nair · Hanna Pohl<br>
+    Supervisors: Prof. Dr. Michael Freiburg · Prof. Dr. Felix Hackelöer<br>
+    Date: 25 December 2026
+  </div>
+  <div class="badge">Phase 4 — Deployment Planning</div>
+</div>
+
+
+<!-- SECTION 1: OVERVIEW -->
+<h2 class="section">1. Overview</h2>
+
+<p>
+  The goal is to access the PQ Monitor dashboard from a phone or any browser — anywhere,
+  anytime. Cloudflare Tunnel is the technology that makes the local Docker container
+  reachable from the internet securely, without opening any ports on the router.
+</p>
+
+<div class="arch-box">Campus Meters → Sciebo (cloud) → sync container → energy.db
+                                               ↓
+                                        api container :8000
+                                               ↓
+                                     cloudflared (tunnel)
+                                               ↓
+                                    Cloudflare Network
+                                               ↓
+                                   Zero Trust (email gate)
+                                               ↓
+                               Phone / Browser (anywhere)</div>
+
+<div class="info-box">
+  <strong>Key concept:</strong> Cloudflare Tunnel creates an outbound connection from your
+  machine to Cloudflare — no inbound ports needed, no router configuration, works behind
+  any firewall or NAT.
+</div>
+
+
+<!-- SECTION 2: SYSTEM ON -->
+<h2 class="section">2. When the System is ON</h2>
+
+<h3 class="subsection">2.1 Single Machine (One laptop running)</h3>
+
+<p>When one machine is running with Docker and cloudflared active:</p>
+
+<div class="arch-box">Gaurav's Laptop (ON)
+├── sync container    → pulls from Sciebo every 60s
+├── api container     → serves dashboard on :8000
+└── cloudflared       → tunnel to Cloudflare
+         ↓
+  pq-monitor.cfargotunnel.com  (permanent URL)
+         ↓
+  Zero Trust email verification
+         ↓
+  Dashboard live on phone ✓</div>
+
+<table>
+  <tr><th>What works</th><th>Status</th></tr>
+  <tr><td>Dashboard accessible on phone</td><td><span class="tag green">Yes</span></td></tr>
+  <tr><td>Live data updates every 60s</td><td><span class="tag green">Yes</span></td></tr>
+  <tr><td>Alarms and reports</td><td><span class="tag green">Yes</span></td></tr>
+  <tr><td>All team members can access</td><td><span class="tag green">Yes</span></td></tr>
+  <tr><td>Zero Trust protection active</td><td><span class="tag green">Yes</span></td></tr>
+</table>
+
+<h3 class="subsection">2.2 Three Machines Running (Redundant Setup)</h3>
+
+<p>
+  With a Cloudflare named tunnel, all three team members can run the same tunnel
+  simultaneously. Cloudflare treats them as replicas — if one goes offline, traffic
+  automatically shifts to another.
+</p>
+
+<div class="arch-box">Sciebo → Gaurav's Laptop (S1) ──┐
+Sciebo → Hanna's Laptop   (S2) ──┼──→ Cloudflare → ONE URL → Phone
+Sciebo → KP's Laptop      (S3) ──┘
+
+If S1 goes offline → Cloudflare routes to S2 or S3 automatically
+If S1 and S2 go offline → S3 handles all traffic
+All three ON → Cloudflare load balances between them</div>
+
+<div class="success-box">
+  <strong>Result:</strong> Dashboard stays live as long as at least one laptop is on.
+  No single point of failure. No extra cost.
+</div>
+
+<table>
+  <tr><th>Scenario</th><th>Dashboard Status</th></tr>
+  <tr><td>All 3 laptops ON</td><td><span class="tag green">Live — load balanced</span></td></tr>
+  <tr><td>2 laptops ON, 1 OFF</td><td><span class="tag green">Live — automatic failover</span></td></tr>
+  <tr><td>1 laptop ON, 2 OFF</td><td><span class="tag green">Live — single machine serving</span></td></tr>
+  <tr><td>All 3 laptops OFF</td><td><span class="tag red">Offline</span></td></tr>
+</table>
+
+<h3 class="subsection">2.3 How to Share the Tunnel Between Team Members</h3>
+
+<div class="step">
+  <div class="step-num">1</div>
+  <div class="step-content">
+    <strong>Gaurav creates the tunnel once on Cloudflare</strong><br>
+    <code>cloudflared tunnel create pq-monitor</code><br>
+    This generates a credentials file: <code>~/.cloudflared/&lt;tunnel-id&gt;.json</code>
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">2</div>
+  <div class="step-content">
+    <strong>Gaurav shares the credentials file with Hanna and KP</strong><br>
+    Via secure channel only (not WhatsApp or email). Each places it in:
+    <code>~/.cloudflared/</code> on their machine.
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">3</div>
+  <div class="step-content">
+    <strong>All three run the same command</strong><br>
+    <code>cloudflared tunnel run pq-monitor</code><br>
+    Cloudflare sees all three as connectors for the same tunnel.
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">4</div>
+  <div class="step-content">
+    <strong>One permanent URL for everyone</strong><br>
+    <code>https://pq-monitor.cfargotunnel.com</code> — works as long as anyone is online.
+  </div>
+</div>
+
+
+<!-- SECTION 3: SYSTEM OFF -->
+<h2 class="section">3. When the System is OFF</h2>
+
+<h3 class="subsection">3.1 What Happens</h3>
+
+<div class="warn-box">
+  <strong>All laptops OFF:</strong> Cloudflare tunnel has no active connector.
+  The URL becomes unreachable. Dashboard shows a Cloudflare error page.
+  No data is lost — energy.db is safe on disk. Everything resumes when any laptop turns on.
+</div>
+
+<div class="arch-box">All laptops OFF
+         ↓
+cloudflared tunnel → no connector
+         ↓
+Cloudflare returns: "Tunnel is not reachable"
+         ↓
+Phone sees: error page (not the dashboard)
+         ↓
+energy.db → safe on disk, no data lost
+         ↓
+Any laptop turns ON → tunnel reconnects in ~10 seconds → dashboard live again</div>
+
+<h3 class="subsection">3.2 Data Safety When System is OFF</h3>
+
+<table>
+  <tr><th>What</th><th>Status when OFF</th></tr>
+  <tr><td>energy.db (historical data)</td><td><span class="tag green">Safe — stored on disk</span></td></tr>
+  <tr><td>Live data from Sciebo</td><td><span class="tag red">Not syncing — gaps in data</span></td></tr>
+  <tr><td>Dashboard access</td><td><span class="tag red">Not reachable</span></td></tr>
+  <tr><td>Alarms monitoring</td><td><span class="tag red">Paused</span></td></tr>
+  <tr><td>When laptop turns ON again</td><td><span class="tag green">Resumes automatically</span></td></tr>
+</table>
+
+<h3 class="subsection">3.3 Data Gap When System Comes Back ON</h3>
+
+<p>
+  When all laptops are off, Sciebo keeps receiving data from campus meters.
+  When any laptop turns back on, <code>sync.py</code> automatically catches up:
+</p>
+
+<div class="arch-box">Laptop was OFF for 3 hours
+         ↓
+sync.py starts → checks Sciebo for new/changed files
+         ↓
+Downloads missed data → upserts into energy.db
+         ↓
+No permanent data loss — gaps are filled automatically</div>
+
+<div class="success-box">
+  <strong>Good news:</strong> Because sync.py uses a file registry and checks for
+  new/changed files on every run, it automatically backfills any data missed
+  while the system was off.
+</div>
+
+
+<!-- SECTION 4: PHASE COMPARISON -->
+<h2 class="section">4. Now vs. Future — Phase Comparison</h2>
+
+<div class="two-col">
+  <div class="col-box">
+    <h4>Now — Laptop + Cloudflare (Testing)</h4>
+    <ul>
+      <li>Free — no cost</li>
+      <li>Works immediately</li>
+      <li>3 laptops = redundancy</li>
+      <li>Dashboard down if all laptops off</li>
+      <li>Data gaps possible overnight</li>
+      <li>Perfect for testing and development</li>
+    </ul>
+  </div>
+  <div class="col-box">
+    <h4>Future — Oracle VM + Cloudflare (Production)</h4>
+    <ul>
+      <li>Free — Oracle Always Free</li>
+      <li>Requires supervisor approval</li>
+      <li>Always on — 24/7</li>
+      <li>No downtime, no data gaps</li>
+      <li>Same Cloudflare setup — no changes</li>
+      <li>Proper production deployment</li>
+    </ul>
+  </div>
+</div>
+
+<table>
+  <tr><th>Feature</th><th>Laptop + Cloudflare</th><th>Oracle + Cloudflare</th></tr>
+  <tr><td>Cost</td><td><span class="tag green">Free</span></td><td><span class="tag green">Free</span></td></tr>
+  <tr><td>Always on</td><td><span class="tag red">No</span></td><td><span class="tag green">Yes</span></td></tr>
+  <tr><td>Data gaps possible</td><td><span class="tag orange">Yes (if all off)</span></td><td><span class="tag green">No</span></td></tr>
+  <tr><td>Setup time</td><td><span class="tag green">Today</span></td><td><span class="tag orange">After approval</span></td></tr>
+  <tr><td>Same URL</td><td><span class="tag green">Yes</span></td><td><span class="tag green">Yes — URL unchanged</span></td></tr>
+  <tr><td>Cloudflare config changes</td><td>—</td><td><span class="tag green">None — just move tunnel</span></td></tr>
+</table>
+
+<div class="info-box">
+  <strong>Migration is seamless:</strong> When you move from laptop to Oracle VM,
+  the Cloudflare tunnel config does not change. Only the machine running
+  <code>cloudflared</code> changes — from laptop to Oracle VM. The URL stays the same.
+  Team members notice nothing.
+</div>
+
+
+<!-- SECTION 5: SETUP STEPS -->
+<h2 class="section">5. Setup Steps — Laptop Phase</h2>
+
+<h3 class="subsection">5.1 Gaurav (One-time setup)</h3>
+
+<div class="step">
+  <div class="step-num">1</div>
+  <div class="step-content"><strong>Create free Cloudflare account</strong> at cloudflare.com</div>
+</div>
+<div class="step">
+  <div class="step-num">2</div>
+  <div class="step-content"><strong>Install cloudflared</strong><br><code>winget install Cloudflare.cloudflared</code></div>
+</div>
+<div class="step">
+  <div class="step-num">3</div>
+  <div class="step-content"><strong>Login</strong><br><code>cloudflared tunnel login</code></div>
+</div>
+<div class="step">
+  <div class="step-num">4</div>
+  <div class="step-content"><strong>Create named tunnel</strong><br><code>cloudflared tunnel create pq-monitor</code></div>
+</div>
+<div class="step">
+  <div class="step-num">5</div>
+  <div class="step-content"><strong>Configure tunnel</strong> — point to localhost:8000</div>
+</div>
+<div class="step">
+  <div class="step-num">6</div>
+  <div class="step-content"><strong>Enable Zero Trust</strong> — add team emails (Gaurav, KP, Hanna)</div>
+</div>
+<div class="step">
+  <div class="step-num">7</div>
+  <div class="step-content"><strong>Share credentials file</strong> with KP and Hanna via secure channel</div>
+</div>
+<div class="step">
+  <div class="step-num">8</div>
+  <div class="step-content"><strong>Run tunnel</strong><br><code>cloudflared tunnel run pq-monitor</code></div>
+</div>
+
+<h3 class="subsection">5.2 KP and Hanna (After receiving credentials)</h3>
+
+<div class="step">
+  <div class="step-num">1</div>
+  <div class="step-content"><strong>Install cloudflared</strong><br><code>winget install Cloudflare.cloudflared</code></div>
+</div>
+<div class="step">
+  <div class="step-num">2</div>
+  <div class="step-content"><strong>Place credentials file</strong> in <code>~/.cloudflared/</code></div>
+</div>
+<div class="step">
+  <div class="step-num">3</div>
+  <div class="step-content"><strong>Start Docker</strong><br><code>docker compose up -d</code></div>
+</div>
+<div class="step">
+  <div class="step-num">4</div>
+  <div class="step-content"><strong>Run tunnel</strong><br><code>cloudflared tunnel run pq-monitor</code></div>
+</div>
+
+
+<!-- FOOTER -->
+<div class="footer">
+  ITS Power Quality Monitor · TH Köln Campus Gummersbach · 2026/27 Winter Semester<br>
+  Phase 4 — Deployment Planning Document
+</div>
+
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Audit Log — PQ Monitor</title>
+<link rel="stylesheet" href="/static/css/style.css?v=7">
+</head>
+<body>
+
+<div class="scada-wrap">
+  <!-- Sidebar -->
+  <aside class="scada-sidebar">
+    <div class="sidebar-brand">
+      <img src="/static/images/pragmatic-badge.png" class="sidebar-pragmatic-badge" alt="PES">
+      <div>
+        <div class="sidebar-brand-name">Pragmatic</div>
+        <div class="sidebar-brand-sub">Energy Solutions</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Monitor</div>
+      <a class="sidebar-link" data-page="dashboard" href="/"><span class="si">◉</span> Dashboard</a>
+      <a class="sidebar-link" data-page="history"   href="/history"><span class="si">⏱</span> History</a>
+      <a class="sidebar-link" data-page="harmonics" href="/harmonics"><span class="si">≋</span> Harmonics</a>
+      <div class="sidebar-section">Alerts</div>
+      <a class="sidebar-link" data-page="alarms" href="/alarms"><span class="si">⚠</span> Alarms <span class="alarm-badge" id="alarmBadge" hidden></span></a>
+      <div class="sidebar-section">Reports</div>
+      <a class="sidebar-link" data-page="reports"  href="/reports"><span class="si">≡</span> Reports</a>
+      <a class="sidebar-link" data-page="forecast" href="/forecast"><span class="si">↗</span> Forecast</a>
+      <div class="sidebar-section">System</div>
+      <a class="sidebar-link" data-page="admin" href="/admin"><span class="si">⚙</span> Admin</a>
+      <a class="sidebar-link" data-page="audit" href="/audit"><span class="si">☰</span> Audit</a>
+    </nav>
+    <div class="sidebar-footer">
+      <img src="/static/images/thkoeln-logo.png" alt="TH Köln" class="sidebar-thkoeln">
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="scada-main">
+    <div class="scada-topbar">
+      <div class="topbar-title">☰ Audit Log</div>
+      <div class="topbar-right">
+        <span id="nav-username">–</span>
+        <span class="role-badge" id="nav-role"></span>
+        <span class="topbar-time" id="topbarClock">––:––:––</span>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="scada-content">
+
+      <div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-end;">
+        <div>
+          <h1>Audit Log</h1>
+          <p>Login, logout, screen navigation, report generation, alarm acknowledgements, user management, and password changes — Admin only</p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <select id="limitSelect" class="filter-select" onchange="loadAudit()">
+            <option value="50">Last 50</option>
+            <option value="100" selected>Last 100</option>
+            <option value="250">Last 250</option>
+            <option value="500">Last 500</option>
+          </select>
+          <button class="btn btn-secondary" onclick="loadAudit()">↻ Refresh</button>
+        </div>
+      </div>
+
+      <div id="auditContent">
+        <div class="chart-status">Loading…</div>
+      </div>
+
+    </div><!-- /scada-content -->
+  </div><!-- /scada-main -->
+</div><!-- /scada-wrap -->
+
+<script src="/static/js/auth.js?v=4"></script>
+<script src="/static/js/api.js?v=6"></script>
+<script>
+checkAuth();
+const user = getUser();
+
+if (user && user.role !== "Admin") {
+    initNav();
+    document.getElementById("auditContent").innerHTML = `
+        <div class="placeholder-card">
+            <div class="placeholder-icon">🔒</div>
+            <h2>Access Denied</h2>
+            <p>This page is only available to Admins.</p>
+        </div>`;
+} else {
+    // Wait for screen_open to be committed before fetching the log
+    initNav().then(() => loadAudit());
+}
+
+async function loadAudit() {
+    const container = document.getElementById("auditContent");
+    const limit = parseInt(document.getElementById("limitSelect").value);
+
+    try {
+        const data = await api.audit(limit);
+        if (!data) return;
+
+        if (!data.entries.length) {
+            container.innerHTML = `
+                <div class="alarms-ok">
+                    No audit events recorded yet.
+                </div>`;
+            return;
+        }
+
+        const ACTION_LABELS = {
+            login:            "Login",
+            logout:           "Logout",
+            login_failed:     "Login Failed",
+            forgot_password:  "Forgot Password",
+            screen_open:      "Screen Open",
+            report_generated: "Report Generated",
+            alarm_ack:        "Alarm Ack",
+            create_user:      "Create User",
+            delete_user:      "Delete User",
+            unlock_user:      "Unlock User",
+            change_password:  "Change Password",
+            button_press:     "Button Press",
+            export:           "Export",
+        };
+
+        const rows = data.entries.map(e => `
+            <tr>
+                <td style="color:var(--text-muted);font-size:.85rem;white-space:nowrap">${e.ts}</td>
+                <td><strong>${e.username || '–'}</strong></td>
+                <td><span class="audit-action audit-${e.action}">${ACTION_LABELS[e.action] || e.action.replace(/_/g, " ")}</span></td>
+                <td style="color:var(--text-muted)">${e.detail || ''}</td>
+                <td style="color:var(--text-muted);font-size:.85rem">${e.ip_address || ''}</td>
+            </tr>`).join("");
+
+        container.innerHTML = `
+            <div class="card">
+                <table class="alarms-table">
+                    <thead>
+                        <tr>
+                            <th>Time (UTC)</th>
+                            <th>User</th>
+                            <th>Action</th>
+                            <th>Detail</th>
+                            <th>IP Address</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>`;
+
+    } catch (err) {
+        container.innerHTML = `<div class="chart-status">Failed to load audit log: ${err.message}</div>`;
+    }
+}
+</script>
+</body>
+</html>

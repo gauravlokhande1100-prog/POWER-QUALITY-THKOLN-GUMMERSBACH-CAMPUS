@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reports — PQ Monitor</title>
+<link rel="stylesheet" href="/static/css/style.css?v=7">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ── Report config panel (screen only) ─────────────────────────── */
+.rpt-config {
+  background: var(--panel-bg, #12121a);
+  border: 1px solid #1e3a2f;
+  border-radius: 6px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+}
+.rpt-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #1e3a2f;
+  padding-bottom: 12px;
+}
+.rpt-tab {
+  background: transparent;
+  border: 1px solid #1e3a2f;
+  color: #8899aa;
+  padding: 7px 18px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  transition: all 0.15s;
+}
+.rpt-tab.active {
+  background: #00e676;
+  color: #0a0a0f;
+  border-color: #00e676;
+  font-weight: 700;
+}
+.rpt-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.rpt-field label {
+  display: block;
+  font-size: 11px;
+  color: #8899aa;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.rpt-field input, .rpt-field select {
+  width: 100%;
+  background: #0a0a0f;
+  border: 1px solid #1e3a2f;
+  color: #e0e8f0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+.rpt-field select[multiple] { height: 90px; }
+.rpt-actions { display: flex; gap: 10px; align-items: flex-end; }
+.btn-generate {
+  background: #00e676;
+  color: #0a0a0f;
+  border: none;
+  padding: 9px 20px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-generate:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-print {
+  background: transparent;
+  border: 1px solid #00e676;
+  color: #00e676;
+  padding: 9px 18px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-print:disabled { opacity: 0.3; cursor: not-allowed; }
+.rpt-status {
+  font-size: 12px;
+  color: #8899aa;
+  margin-top: 10px;
+  min-height: 18px;
+}
+
+/* ── Report document (screen preview + print) ───────────────────── */
+#reportDoc {
+  background: #fff;
+  color: #111;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11px;
+  line-height: 1.5;
+  border-radius: 4px;
+  padding: 0;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.5);
+}
+.rpt-page {
+  padding: 24px 32px 32px;
+  max-width: 920px;
+  margin: 0 auto;
+}
+/* Page header — top row: branding + campus name */
+.rpt-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+.rpt-branding-text { line-height: 1.45; }
+.rpt-branding-text .brd-tech  { font-size: 11px; color: #d4004e; font-style: italic; }
+.rpt-branding-text .brd-arts  { font-size: 11px; color: #d4004e; font-style: italic; }
+.rpt-branding-text .brd-name  { font-size: 14px; font-weight: 700; color: #111; }
+.rpt-campus {
+  font-size: 17px;
+  font-weight: 700;
+  color: #111;
+  align-self: center;
+}
+/* Page header — boxed row: report title + meta table */
+.rpt-header-box {
+  display: flex;
+  border: 1px solid #bbb;
+  margin-bottom: 20px;
+}
+.rpt-title-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 190px;
+  padding: 18px 20px;
+  border-right: 1px solid #bbb;
+  flex-shrink: 0;
+}
+.rpt-title-cell .rpt-type {
+  font-size: 20px;
+  font-weight: 700;
+  color: #111;
+  text-align: center;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.rpt-meta-cell {
+  flex: 1;
+  padding: 14px 18px;
+}
+.rpt-meta-table {
+  width: 100%;
+  font-size: 11px;
+  border-collapse: collapse;
+}
+.rpt-meta-table td {
+  padding: 2px 10px 2px 0;
+  vertical-align: top;
+}
+.rpt-meta-table td:first-child {
+  font-weight: 700;
+  white-space: nowrap;
+  color: #333;
+  min-width: 120px;
+}
+/* Sections */
+.rpt-section { margin-bottom: 22px; }
+.rpt-section-title {
+  background: #e8edf5;
+  color: #1a3a6e;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  letter-spacing: 0.04em;
+}
+/* Tables */
+.rpt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+.rpt-table th {
+  background: #f0f4fa;
+  font-weight: 700;
+  text-align: left;
+  padding: 5px 8px;
+  border: 1px solid #c8d4e8;
+  color: #1a3a6e;
+  font-size: 10px;
+}
+.rpt-table td {
+  padding: 4px 8px;
+  border: 1px solid #dde4f0;
+  vertical-align: top;
+}
+.rpt-table tr:nth-child(even) td { background: #f8f9fb; }
+.badge-pass { color: #157a3c; font-weight: 700; }
+.badge-fail { color: #c0392b; font-weight: 700; }
+.badge-na   { color: #888;    font-weight: 700; }
+/* Verdict overall */
+.rpt-verdict-overall {
+  margin-top: 10px;
+  font-size: 11px;
+  color: #333;
+}
+.rpt-verdict-overall .ov-pass { color: #157a3c; font-weight: 700; }
+.rpt-verdict-overall .ov-fail { color: #c0392b; font-weight: 700; }
+/* KV pairs for summaries */
+.rpt-kv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.rpt-kv-table td {
+  padding: 4px 8px;
+  border: 1px solid #dde4f0;
+}
+.rpt-kv-table tr:nth-child(even) td { background: #f8f9fb; }
+.rpt-kv-table td:first-child { font-weight: 600; color: #333; min-width: 240px; }
+/* Chart canvases */
+.rpt-chart-wrap {
+  margin: 10px 0 18px;
+}
+.rpt-chart-title {
+  font-size: 10px;
+  color: #333;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.rpt-chart-wrap canvas { max-height: 160px; }
+/* Alarms per day bar chart */
+.rpt-bar-chart canvas { max-height: 120px; }
+/* Sign-off */
+.rpt-signoff-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+.rpt-signoff-table th, .rpt-signoff-table td {
+  border: 1px solid #c8d4e8;
+  padding: 10px 12px;
+  font-size: 11px;
+}
+.rpt-signoff-table th {
+  background: #f0f4fa;
+  font-weight: 700;
+  text-align: left;
+  color: #1a3a6e;
+}
+/* Remarks box */
+.rpt-remarks-box {
+  border: 1px solid #c8d4e8;
+  min-height: 70px;
+  padding: 8px;
+  margin-bottom: 14px;
+  font-size: 11px;
+  color: #888;
+}
+/* Per-day table under bar chart */
+.rpt-day-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+  margin-top: 6px;
+}
+.rpt-day-table th, .rpt-day-table td {
+  border: 1px solid #dde4f0;
+  padding: 3px 6px;
+  text-align: center;
+}
+.rpt-day-table th { background: #f0f4fa; font-weight: 700; color: #1a3a6e; }
+/* Page footer */
+.rpt-page-footer {
+  margin-top: 30px;
+  padding-top: 10px;
+  border-top: 1px solid #c8d4e8;
+  font-size: 9px;
+  color: #888;
+  display: flex;
+  justify-content: space-between;
+}
+/* Severity badges */
+.sev-high   { color: #c0392b; font-weight: 700; }
+.sev-medium { color: #d4832e; font-weight: 700; }
+.sev-low    { color: #157a3c; font-weight: 700; }
+
+/* ── Print styles ───────────────────────────────────────────────── */
+@media print {
+  .scada-sidebar, .scada-topbar, .rpt-config, .no-print { display: none !important; }
+  .scada-main { margin-left: 0 !important; padding: 0 !important; }
+  /* Remove overflow clipping so full report renders — not just the visible scroll area */
+  html, body, .scada-wrap, .scada-main, .scada-content {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  .scada-content { padding: 0 !important; }
+  #reportDoc { box-shadow: none; border-radius: 0; overflow: visible !important; }
+  .rpt-page { padding: 16px 20px; }
+  .rpt-chart-wrap canvas { max-height: 140px; page-break-inside: avoid; }
+  .rpt-section { page-break-inside: avoid; }
+  body { background: #fff !important; }
+}
+</style>
+</head>
+<body>
+<div class="scada-wrap">
+
+  <!-- Sidebar -->
+  <aside class="scada-sidebar">
+    <div class="sidebar-brand">
+      <img src="/static/images/pragmatic-badge.png" class="sidebar-pragmatic-badge" alt="PES">
+      <div>
+        <div class="sidebar-brand-name">Pragmatic</div>
+        <div class="sidebar-brand-sub">Energy Solutions</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Monitor</div>
+      <a class="sidebar-link" data-page="dashboard" href="/"><span class="si">◉</span> Dashboard</a>
+      <a class="sidebar-link" data-page="history"   href="/history"><span class="si">⏱</span> History</a>
+      <a class="sidebar-link" data-page="harmonics" href="/harmonics"><span class="si">≋</span> Harmonics</a>
+      <div class="sidebar-section">Alerts</div>
+      <a class="sidebar-link" data-page="alarms"  href="/alarms"><span class="si">⚠</span> Alarms <span class="alarm-badge" id="alarmBadge" hidden></span></a>
+      <div class="sidebar-section">Reports</div>
+      <a class="sidebar-link active" data-page="reports" href="/reports"><span class="si">≡</span> Reports</a>
+      <a class="sidebar-link" data-page="forecast" href="/forecast"><span class="si">↗</span> Forecast</a>
+      <div class="sidebar-section">System</div>
+      <a class="sidebar-link" data-page="admin" href="/admin"><span class="si">⚙</span> Admin</a>
+      <a class="sidebar-link" data-page="audit" href="/audit"><span class="si">☰</span> Audit</a>
+    </nav>
+    <div class="sidebar-footer">
+      <img src="/static/images/thkoeln-logo.png" alt="TH Köln" class="sidebar-thkoeln">
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="scada-main">
+    <div class="scada-topbar">
+      <div class="topbar-title">≡ Reports</div>
+      <div class="topbar-right">
+        <span class="status-dot" id="navDot"></span>
+        <span id="nav-username">–</span>
+        <span class="role-badge" id="nav-role"></span>
+        <span class="topbar-time" id="topbarClock">––:––:––</span>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="scada-content">
+
+      <!-- Config panel -->
+      <div class="rpt-config no-print">
+        <div class="rpt-tabs">
+          <button class="rpt-tab active" data-type="pq"    onclick="switchTab('pq')">⚡ Power Quality</button>
+          <button class="rpt-tab"        data-type="alarm" onclick="switchTab('alarm')">⚠ Alarm</button>
+          <button class="rpt-tab"        data-type="audit" onclick="switchTab('audit')">☰ Audit</button>
+        </div>
+
+        <div class="rpt-form">
+          <!-- Start date -->
+          <div class="rpt-field">
+            <label>Start date</label>
+            <input type="date" id="rptStart">
+          </div>
+          <!-- End date -->
+          <div class="rpt-field">
+            <label>End date</label>
+            <input type="date" id="rptEnd">
+          </div>
+          <!-- Meter selector (hidden for audit) -->
+          <div class="rpt-field" id="meterField">
+            <label>Meter(s)</label>
+            <select id="rptMeter" multiple></select>
+          </div>
+          <!-- Actions -->
+          <div class="rpt-actions">
+            <button class="btn-generate" id="btnGenerate" onclick="generateReport()">Generate</button>
+            <button class="btn-print"    id="btnPrint"    onclick="window.print()" disabled>Print / PDF</button>
+          </div>
+        </div>
+        <div class="rpt-status" id="rptStatus"></div>
+      </div>
+
+      <!-- Report document output -->
+      <div id="reportDoc"></div>
+
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/auth.js?v=4"></script>
+<script src="/static/js/api.js?v=6"></script>
+<script>
+// Patch report functions directly — avoids browser-cached api.js missing them
+api.reportPQ    = (meter, start, end)  => apiFetch(`/api/reports/pq?meter=${encodeURIComponent(meter)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
+api.reportAlarm = (meters, start, end) => apiFetch(`/api/reports/alarm?meters=${encodeURIComponent(meters)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
+api.reportAudit = (start, end)         => apiFetch(`/api/reports/audit?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
+
+checkAuth();
+initNav();
+
+const TZ = "Europe/Berlin";
+let currentType = "pq";
+let reportSeq = { pq: 1, alarm: 1, audit: 1 };
+let trendCharts = [];
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+(async () => {
+  // Default dates: last 7 days
+  const now = new Date();
+  const end = now.toISOString().slice(0, 10);
+  const startD = new Date(now);
+  startD.setDate(startD.getDate() - 7);
+  const start = startD.toISOString().slice(0, 10);
+  document.getElementById("rptStart").value = start;
+  document.getElementById("rptEnd").value   = end;
+
+  // Load meters
+  try {
+    const meters = await api.meters();
+    const sel = document.getElementById("rptMeter");
+    sel.innerHTML = meters.map(m => `<option value="${m}">${m}</option>`).join("");
+    if (meters.length) sel.options[0].selected = true;
+  } catch {}
+})();
+
+function switchTab(type) {
+  currentType = type;
+  document.querySelectorAll(".rpt-tab").forEach(t => t.classList.toggle("active", t.dataset.type === type));
+  document.getElementById("meterField").style.display = (type === "audit") ? "none" : "";
+  document.getElementById("btnPrint").disabled = true;
+  document.getElementById("reportDoc").innerHTML = "";
+  document.getElementById("rptStatus").textContent = "";
+}
+
+// ── Generate ──────────────────────────────────────────────────────────────────
+async function generateReport() {
+  const start = document.getElementById("rptStart").value;
+  const end   = document.getElementById("rptEnd").value;
+  if (!start || !end) { setStatus("Select start and end dates.", "warn"); return; }
+
+  const sel = document.getElementById("rptMeter");
+  const selectedMeters = Array.from(sel.selectedOptions).map(o => o.value);
+  if (currentType !== "audit" && !selectedMeters.length) {
+    setStatus("Select at least one meter.", "warn"); return;
+  }
+
+  document.getElementById("btnGenerate").disabled = true;
+  document.getElementById("btnPrint").disabled = true;
+  destroyCharts();
+  setStatus("Generating…");
+
+  try {
+    if (currentType === "pq") {
+      await generatePQ(selectedMeters[0], start, end);
+    } else if (currentType === "alarm") {
+      await generateAlarm(selectedMeters.join(","), start, end);
+    } else {
+      await generateAudit(start, end);
+    }
+    document.getElementById("btnPrint").disabled = false;
+    setStatus("Report ready. Use Print / PDF to export.", "ok");
+  } catch (err) {
+    setStatus("Error: " + err.message, "err");
+    document.getElementById("reportDoc").innerHTML = `<div style="padding:20px;color:#c0392b">Failed to generate report: ${err.message}</div>`;
+  } finally {
+    document.getElementById("btnGenerate").disabled = false;
+  }
+}
+
+function setStatus(msg, cls = "") {
+  const el = document.getElementById("rptStatus");
+  el.textContent = msg;
+  el.style.color = cls === "ok" ? "#00e676" : cls === "warn" ? "#f0a500" : cls === "err" ? "#c0392b" : "#8899aa";
+}
+
+function destroyCharts() {
+  trendCharts.forEach(c => c.destroy());
+  trendCharts = [];
+}
+
+// ── Report number ─────────────────────────────────────────────────────────────
+function rptNo(type) {
+  const year = new Date().getFullYear();
+  const seq  = String(reportSeq[type]++).padStart(4, "0");
+  return `${type.toUpperCase()}-${year}-${seq}`;
+}
+
+function printedMeta() {
+  const user = document.getElementById("nav-username").textContent || "–";
+  const role = document.getElementById("nav-role").textContent || "–";
+  const now  = new Date().toLocaleString("de-DE", { timeZone: TZ });
+  return { user, role, now };
+}
+
+// ── Header HTML ───────────────────────────────────────────────────────────────
+function reportHeader(titleLines, reportNo, metaRows) {
+  const { user, now } = printedMeta();
+  const metaHtml = metaRows.map(([k, v]) =>
+    `<tr><td>${k}</td><td>${v}</td></tr>`
+  ).join("");
+  return `
+    <div class="rpt-header-top">
+      <div class="rpt-branding-text">
+        <div class="brd-tech">Technology</div>
+        <div class="brd-arts">Arts Sciences</div>
+        <div class="brd-name">TH Köln</div>
+      </div>
+      <div class="rpt-campus">TH Köln — Campus Gummersbach</div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">
+        <img src="/static/images/pragmatic-logo.png" alt="Pragmatic Energy Solutions" style="height:30px;width:auto;">
+        <div style="font-size:8px;color:#888;letter-spacing:0.03em;">Software Provider</div>
+      </div>
+    </div>
+    <div class="rpt-header-box">
+      <div class="rpt-title-cell">
+        <div class="rpt-type">${titleLines}</div>
+      </div>
+      <div class="rpt-meta-cell">
+        <table class="rpt-meta-table">
+          <tr><td>Report no.</td><td>${reportNo}</td></tr>
+          ${metaHtml}
+          <tr><td>Generated by</td><td>${user}</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="rpt-page-footer" style="font-size:9px;color:#888;margin-bottom:10px;">
+      Printed by: ${user} &nbsp;&nbsp;&nbsp; Printed on: ${now}
+    </div>
+  `;
+}
+
+function signOff() {
+  const { user } = printedMeta();
+  return `
+    <div class="rpt-section">
+      <div class="rpt-section-title">REMARKS AND SIGN-OFF</div>
+      <div class="rpt-remarks-box">Remarks</div>
+      <table class="rpt-signoff-table">
+        <tr><th>Role</th><th>Name</th><th>Signature</th><th>Date</th></tr>
+        <tr><td>Prepared by</td><td>${user}</td><td></td><td></td></tr>
+        <tr><td>Reviewed by</td><td></td><td></td><td></td></tr>
+        <tr><td>Approved by</td><td></td><td></td><td></td></tr>
+      </table>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// POWER QUALITY REPORT
+// ═══════════════════════════════════════════════════════════════════════════════
+async function generatePQ(meter, start, end) {
+  const [data, seriesResp] = await Promise.all([
+    api.reportPQ(meter, start, end),
+    api.seriesRange(meter,
+      "u_l1n_v,u_l2n_v,u_l3n_v,f_hz,thd_u_l1_pct,thd_u_l2_pct,thd_u_l3_pct,p_total_w,q_total_var",
+      start + "T00:00:00", end + "T00:00:00"
+    ).catch(() => null),
+  ]);
+
+  const no = rptNo("pq");
+
+  // ── Verdict table ──────────────────────────────────────────────────────────
+  const verdictRows = data.verdict.map(v => {
+    const badge = v.result === "Pass" ? "pass" : v.result === "Fail" ? "fail" : "na";
+    return `<tr>
+      <td>${v.parameter}</td>
+      <td>${v.value_judged}</td>
+      <td>${v.limit}</td>
+      <td>${v.must_hold}</td>
+      <td>${v.measured}</td>
+      <td class="badge-${badge}">${v.result === "Pass" ? "✓ Pass" : v.result === "Fail" ? "✗ Fail" : "NA"}</td>
+    </tr>`;
+  }).join("");
+
+  const ovCls = data.overall === "Pass" ? "ov-pass" : "ov-fail";
+  const overall = `<p class="rpt-verdict-overall">Overall result:
+    <span class="${ovCls}">${data.overall}</span> —
+    ${data.pass_count} of ${data.verdict.filter(v=>v.result!=="NA").length} assessed parameters within limits;
+    ${data.na_count} parameters not assessed (NA).
+  </p>`;
+
+  // ── Harmonic limits table ──────────────────────────────────────────────────
+  const harmRows = data.harmonic_limits.map(h => {
+    const badge = h.result === "Pass" ? "pass" : h.result === "Fail" ? "fail" : "na";
+    const fmt = v => v !== null && v !== undefined ? v.toFixed(2) : "NA";
+    return `<tr>
+      <td>${h.order}</td><td>${h.group}</td><td>${h.limit}</td>
+      <td>${fmt(h.l1_95)}</td><td>${fmt(h.l2_95)}</td><td>${fmt(h.l3_95)}</td>
+      <td class="badge-${badge}">${h.result === "Pass" ? "✓" : h.result === "Fail" ? "✗" : "–"} ${h.result}</td>
+    </tr>`;
+  }).join("");
+
+  // ── Load summary ───────────────────────────────────────────────────────────
+  const ls = data.load_summary;
+  const na = v => (v !== null && v !== undefined) ? v : "NA";
+  const loadRows = [
+    ["Active energy", na(ls.active_energy_kwh) + (ls.active_energy_kwh ? " kWh" : "")],
+    ["Reactive energy", na(ls.reactive_energy_kvarh) + (ls.reactive_energy_kvarh ? " kvarh" : "")],
+    ["Peak active power (" + ls.peak_power_ts + ")", na(ls.peak_power_kw) + (ls.peak_power_kw ? " kW" : "")],
+    ["Mean power factor", na(ls.mean_pf)],
+    ["Maximum current L1 / L2 / L3", `${na(ls.max_i_l1)} / ${na(ls.max_i_l2)} / ${na(ls.max_i_l3)} A`],
+    ["Current THD, 95 % value", na(ls.current_thd_p95) + (ls.current_thd_p95 ? " %" : "")],
+    ["Base load at nights and weekends", na(ls.base_load_kw) + (ls.base_load_kw ? " kW" : "")],
+  ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td><td></td></tr>`).join("");
+
+  // ── Data availability ──────────────────────────────────────────────────────
+  const da = data.data_avail;
+  const daRows = [
+    [meter, da.expected_s, da.valid_s, da.na_s, da.valid_10min],
+  ].map(([m, exp, val, naS, int10]) =>
+    `<tr><td>${m}</td><td>${exp}</td><td>${val}</td><td>${naS}</td><td>${int10}</td></tr>`
+  ).join("");
+
+  // ── Build HTML ─────────────────────────────────────────────────────────────
+  const html = `
+  <div class="rpt-page">
+    ${reportHeader("POWER QUALITY<br>REPORT", no, [
+      ["Period", data.period],
+      ["Meter(s)", meter + " · Individual view"],
+      ["Time zone", "Europe/Berlin (CET)"],
+      ["Sampling interval", "1 min"],
+      ["Sections", "Verdict, Harmonic limits, Load summary, Trends, Data availability, Sign-off"],
+    ])}
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">VERDICT — EN 50160 (LOW VOLTAGE)</div>
+      <table class="rpt-table">
+        <thead><tr>
+          <th>Parameter</th><th>Value judged</th><th>EN 50160 limit (LV)</th>
+          <th>Must hold for</th><th>Measured</th><th>Result</th>
+        </tr></thead>
+        <tbody>${verdictRows}</tbody>
+      </table>
+      ${overall}
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">HARMONIC LIMITS AND MEASURED 95 % VALUES</div>
+      <table class="rpt-table">
+        <thead><tr>
+          <th>Order</th><th>Group</th><th>Limit (%)</th>
+          <th>L1 95 % (%)</th><th>L2 95 % (%)</th><th>L3 95 % (%)</th><th>Result</th>
+        </tr></thead>
+        <tbody>${harmRows}</tbody>
+      </table>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">LOAD SUMMARY</div>
+      <table class="rpt-kv-table">
+        <thead><tr><th>Item</th><th>Value</th><th>Unit</th></tr></thead>
+        <tbody>${loadRows}</tbody>
+      </table>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">TRENDS</div>
+      <div class="rpt-chart-wrap">
+        <div class="rpt-chart-title">Voltage, 1-min means (V)</div>
+        <canvas id="chartVoltage"></canvas>
+      </div>
+      <div class="rpt-chart-wrap">
+        <div class="rpt-chart-title">Frequency (Hz)</div>
+        <canvas id="chartFreq"></canvas>
+      </div>
+      <div class="rpt-chart-wrap">
+        <div class="rpt-chart-title">Voltage THD, 1-min means (%)</div>
+        <canvas id="chartTHD"></canvas>
+      </div>
+      <div class="rpt-chart-wrap">
+        <div class="rpt-chart-title">Active and reactive power, 1-min means (kW / kvar)</div>
+        <canvas id="chartPower"></canvas>
+      </div>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">DATA AVAILABILITY</div>
+      <table class="rpt-table">
+        <thead><tr>
+          <th>Meter</th><th>Expected seconds</th><th>Valid seconds</th>
+          <th>NA seconds</th><th>Valid 10-min intervals</th>
+        </tr></thead>
+        <tbody>${daRows}</tbody>
+      </table>
+      <p style="font-size:10px;color:#555;margin-top:8px;">
+        A 10-min interval counts as valid when harmonic data is present.
+        EN 50160 covers supply terminals of public networks; inside the campus it is used as a reference.
+        The collector reads 1-min averages; EN 50160 values need IEC 61000-4-30 aggregation, so values here are approximations.
+        Dips, swells and flicker need the meter's own event log and are not assessed.
+      </p>
+    </div>
+
+    ${signOff()}
+  </div>`;
+
+  document.getElementById("reportDoc").innerHTML = html;
+
+  // ── Trend charts ───────────────────────────────────────────────────────────
+  if (seriesResp && seriesResp.series) {
+    const s = seriesResp.series;
+    const decimateStep = v => v.length > 1000 ? v.filter((_, i) => i % Math.ceil(v.length / 500) === 0) : v;
+
+    const mkLabels = (data) => decimateStep(data).map(([ts]) =>
+      new Date(ts * 1000).toLocaleString("de-DE", { timeZone: TZ, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+    );
+
+    function mkChart(id, datasets, yLabel, extraOpts = {}) {
+      const ctx = document.getElementById(id);
+      if (!ctx) return;
+      const labels = datasets[0]?.data?.length ? mkLabels(datasets[0].data) : [];
+      const c = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: datasets.map(d => ({
+            label: d.label,
+            data: decimateStep(d.raw || []).map(([, v]) => v),
+            borderColor: d.color,
+            borderWidth: 1,
+            pointRadius: 0,
+            tension: 0,
+          })),
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: { legend: { labels: { font: { size: 9 }, color: "#333" } } },
+          scales: {
+            x: { ticks: { font: { size: 8 }, color: "#555", maxTicksLimit: 8 }, grid: { color: "#e8edf5" } },
+            y: { title: { display: true, text: yLabel, font: { size: 9 }, color: "#555" },
+                 ticks: { font: { size: 8 }, color: "#555" }, grid: { color: "#e8edf5" },
+                 ...extraOpts },
+          },
+        },
+      });
+      trendCharts.push(c);
+    }
+
+    const getSeries = (key) => s[key]?.data || [];
+
+    // Voltage chart
+    mkChart("chartVoltage", [
+      { label: "L1", raw: getSeries("u_l1n_v"), data: getSeries("u_l1n_v"), color: "#2196F3" },
+      { label: "L2", raw: getSeries("u_l2n_v"), data: getSeries("u_l2n_v"), color: "#FF9800" },
+      { label: "L3", raw: getSeries("u_l3n_v"), data: getSeries("u_l3n_v"), color: "#4CAF50" },
+    ], "V", { suggestedMin: 190, suggestedMax: 265 });
+
+    // Frequency chart
+    mkChart("chartFreq", [
+      { label: "f", raw: getSeries("f_hz"), data: getSeries("f_hz"), color: "#9C27B0" },
+    ], "Hz", { suggestedMin: 49.0, suggestedMax: 51.0 });
+
+    // THD chart
+    mkChart("chartTHD", [
+      { label: "THD L1", raw: getSeries("thd_u_l1_pct"), data: getSeries("thd_u_l1_pct"), color: "#2196F3" },
+      { label: "THD L2", raw: getSeries("thd_u_l2_pct"), data: getSeries("thd_u_l2_pct"), color: "#FF9800" },
+      { label: "THD L3", raw: getSeries("thd_u_l3_pct"), data: getSeries("thd_u_l3_pct"), color: "#4CAF50" },
+    ], "%", { suggestedMin: 0, suggestedMax: 10 });
+
+    // Power chart
+    mkChart("chartPower", [
+      { label: "Active P (kW)",   raw: getSeries("p_total_w").map(([ts, v]) => [ts, v !== null ? v / 1000 : null]),  data: getSeries("p_total_w"),  color: "#2196F3" },
+      { label: "Reactive Q (kvar)", raw: getSeries("q_total_var").map(([ts, v]) => [ts, v !== null ? v / 1000 : null]), data: getSeries("q_total_var"), color: "#F44336" },
+    ], "kW / kvar");
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ALARM REPORT
+// ═══════════════════════════════════════════════════════════════════════════════
+async function generateAlarm(meters, start, end) {
+  const data = await api.reportAlarm(meters, start, end);
+  const no   = rptNo("alarm");
+  const s    = data.summary;
+
+  const sumRows = [
+    ["Total alarms",                    s.total],
+    ["By severity: high / medium / low", `${s.high} / ${s.medium} / ${s.low}`],
+    ["Still active at end of period",   s.still_active],
+    ["Not acknowledged",                s.not_acked],
+    ["Mean time to acknowledge",        s.mean_tta],
+    ["Longest alarm",                   s.longest],
+    ["Five most frequent alarms",       s.most_frequent],
+    ["Alarms per meter",                s.per_meter],
+  ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+
+  // Per-day table
+  const dayHeaders = data.alarms_per_day.map(d => `<th>${d.day}</th>`).join("") + "<th>Total</th>";
+  const dayCounts  = data.alarms_per_day.map(d => `<td>${d.count}</td>`).join("") + `<td>${s.total}</td>`;
+
+  // Event list
+  const eventRows = data.events.map(e => `<tr>
+    <td>${e.in_fmt}</td>
+    <td>${e.out_fmt}</td>
+    <td>${e.duration}</td>
+    <td>${e.ack_time}</td>
+    <td>${e.ack_by}</td>
+    <td>${e.meter}</td>
+    <td>${e.message}</td>
+    <td>${e.value_limit}</td>
+    <td class="sev-${e.severity.toLowerCase()}">${e.severity}</td>
+  </tr>`).join("");
+
+  const html = `
+  <div class="rpt-page">
+    ${reportHeader("ALARM<br>REPORT", no, [
+      ["Period",   data.period],
+      ["Meter(s)", data.meters.join(", ") + " · Combined view"],
+      ["Time zone", "Europe/Berlin (CET)"],
+      ["Sampling interval", "1 min"],
+      ["Generated by", printedMeta().user],
+      ["Sections", "Summary, Alarms per day, Alarm list, Sign-off"],
+    ])}
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">SUMMARY</div>
+      <table class="rpt-kv-table">
+        <thead><tr><th>Item</th><th>Value</th></tr></thead>
+        <tbody>${sumRows}</tbody>
+      </table>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">ALARMS PER DAY</div>
+      <div class="rpt-bar-chart">
+        <canvas id="chartAlarmDay"></canvas>
+      </div>
+      <table class="rpt-day-table">
+        <thead><tr>${dayHeaders}</tr></thead>
+        <tbody><tr>${dayCounts}</tr></tbody>
+      </table>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">ALARM LIST</div>
+      ${data.events.length === 0
+        ? '<p style="color:#888;font-size:11px;">No alarm events detected in the selected period.</p>'
+        : `<table class="rpt-table">
+          <thead><tr>
+            <th>Alarm in-time</th><th>Alarm out-time</th><th>Duration</th>
+            <th>Ack time</th><th>Ack by</th><th>Meter</th>
+            <th>Message</th><th>Value / limit</th><th>Severity</th>
+          </tr></thead>
+          <tbody>${eventRows}</tbody>
+        </table>`}
+      <p style="font-size:10px;color:#555;margin-top:8px;">
+        Alarms are detected from 1-min averaged data by threshold crossing.
+        Acknowledgement data is not available from the measurement archive.
+      </p>
+    </div>
+
+    ${signOff()}
+  </div>`;
+
+  document.getElementById("reportDoc").innerHTML = html;
+
+  // Bar chart
+  if (data.alarms_per_day.length) {
+    const ctx = document.getElementById("chartAlarmDay");
+    if (ctx) {
+      const c = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: data.alarms_per_day.map(d => d.day),
+          datasets: [{
+            label: "Alarms",
+            data: data.alarms_per_day.map(d => d.count),
+            backgroundColor: "#1a3a6e",
+          }],
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { font: { size: 9 }, color: "#555" }, grid: { color: "#e8edf5" } },
+            y: { ticks: { font: { size: 9 }, color: "#555", stepSize: 1 }, grid: { color: "#e8edf5" },
+                 beginAtZero: true },
+          },
+        },
+      });
+      trendCharts.push(c);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// AUDIT REPORT
+// ═══════════════════════════════════════════════════════════════════════════════
+async function generateAudit(start, end) {
+  const data = await api.reportAudit(start, end);
+  const no   = rptNo("audit");
+  const s    = data.summary;
+
+  const sumRows = [
+    ["Total events",                        s.total_events],
+    ["Logins: successful / failed",         `${s.logins_ok} / ${s.logins_fail}`],
+    ["Logouts: manual / session timeout",   `${s.logouts_manual} / ${s.logouts_timeout}`],
+    ["Users created / deleted",             `${s.users_created} / ${s.users_deleted}`],
+    ["Role changes",                        s.role_changes],
+    ["Reports exported",                    s.exports],
+    ["Most active user",                    s.most_active],
+  ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+
+  const catRows = data.by_category.map(c =>
+    `<tr><td>${c.category}</td><td>${c.count}</td></tr>`
+  ).join("");
+
+  const eventRows = data.events.map(e => `<tr>
+    <td style="white-space:nowrap">${e.ts}</td>
+    <td>${e.username}</td>
+    <td>${e.ip}</td>
+    <td>${e.category}</td>
+    <td>${e.event}</td>
+    <td>${e.detail}</td>
+  </tr>`).join("");
+
+  const html = `
+  <div class="rpt-page">
+    ${reportHeader("AUDIT<br>REPORT", no, [
+      ["Period",      data.period],
+      ["User(s)",     "All users"],
+      ["Time zone",   "Europe/Berlin (CET)"],
+      ["Categories",  "All"],
+      ["Sections",    "Summary, Event list, Sign-off"],
+    ])}
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">SUMMARY</div>
+      <table class="rpt-kv-table">
+        <thead><tr><th>Item</th><th>Value</th></tr></thead>
+        <tbody>${sumRows}</tbody>
+      </table>
+    </div>
+
+    ${data.by_category.length ? `
+    <div class="rpt-section">
+      <div class="rpt-section-title">Events by category</div>
+      <table class="rpt-kv-table" style="max-width:320px">
+        <thead><tr><th>Category</th><th>Events</th></tr></thead>
+        <tbody>${catRows}</tbody>
+      </table>
+      <p style="font-size:10px;color:#555;margin-top:8px;">
+        The audit log is append-only: no user, not even an Admin, can edit or delete an entry.
+        A failed login records the user name that was typed, never the password.
+      </p>
+    </div>` : ""}
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">EVENT LIST</div>
+      ${data.events.length === 0
+        ? '<p style="color:#888;font-size:11px;">No audit events in the selected period.</p>'
+        : `<table class="rpt-table">
+          <thead><tr>
+            <th>Date &amp; time (UTC)</th><th>User</th><th>IP / Location</th>
+            <th>Category</th><th>Event</th><th>Detail</th>
+          </tr></thead>
+          <tbody>${eventRows}</tbody>
+        </table>`}
+    </div>
+
+    ${signOff()}
+  </div>`;
+
+  document.getElementById("reportDoc").innerHTML = html;
+}
+</script>
+</body>
+</html>

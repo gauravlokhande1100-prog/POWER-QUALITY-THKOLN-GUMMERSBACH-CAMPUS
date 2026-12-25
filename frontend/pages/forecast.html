@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forecast — PQ Monitor</title>
+<link rel="stylesheet" href="/static/css/style.css?v=7">
+</head>
+<body>
+
+<div class="scada-wrap">
+  <!-- Sidebar -->
+  <aside class="scada-sidebar">
+    <div class="sidebar-brand">
+      <img src="/static/images/pragmatic-badge.png" class="sidebar-pragmatic-badge" alt="PES">
+      <div>
+        <div class="sidebar-brand-name">Pragmatic</div>
+        <div class="sidebar-brand-sub">Energy Solutions</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Monitor</div>
+      <a class="sidebar-link" data-page="dashboard" href="/"><span class="si">◉</span> Dashboard</a>
+      <a class="sidebar-link" data-page="history"   href="/history"><span class="si">⏱</span> History</a>
+      <a class="sidebar-link" data-page="harmonics" href="/harmonics"><span class="si">≋</span> Harmonics</a>
+      <div class="sidebar-section">Alerts</div>
+      <a class="sidebar-link" data-page="alarms" href="/alarms"><span class="si">⚠</span> Alarms <span class="alarm-badge" id="alarmBadge" hidden></span></a>
+      <div class="sidebar-section">Reports</div>
+      <a class="sidebar-link" data-page="reports"  href="/reports"><span class="si">≡</span> Reports</a>
+      <a class="sidebar-link" data-page="forecast" href="/forecast"><span class="si">↗</span> Forecast</a>
+      <div class="sidebar-section">System</div>
+      <a class="sidebar-link" data-page="admin" href="/admin"><span class="si">⚙</span> Admin</a>
+      <a class="sidebar-link" data-page="audit" href="/audit"><span class="si">☰</span> Audit</a>
+    </nav>
+    <div class="sidebar-footer">
+      <img src="/static/images/thkoeln-logo.png" alt="TH Köln" class="sidebar-thkoeln">
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="scada-main">
+    <div class="scada-topbar">
+      <div class="topbar-title">↗ Forecast</div>
+      <div class="topbar-right">
+        <span class="status-dot" id="navDot"></span>
+        <span id="nav-username">–</span>
+        <span class="role-badge" id="nav-role"></span>
+        <span class="topbar-time" id="topbarClock">––:––:––</span>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="scada-content">
+
+      <div class="placeholder-card">
+        <div class="placeholder-icon">🔮</div>
+        <h2>Next-Day Forecast</h2>
+        <p>Predict tomorrow's energy consumption using ML models (Prophet / ARIMA).<br>
+           Trained on measurements_1min historical data per meter.</p>
+        <div class="phase-badge">PHASE 2 — KP</div>
+      </div>
+
+    </div><!-- /scada-content -->
+  </div><!-- /scada-main -->
+</div><!-- /scada-wrap -->
+
+<script src="/static/js/auth.js?v=4"></script>
+<script src="/static/js/api.js?v=6"></script>
+<script>checkAuth(); initNav();</script>
+</body>
+</html>

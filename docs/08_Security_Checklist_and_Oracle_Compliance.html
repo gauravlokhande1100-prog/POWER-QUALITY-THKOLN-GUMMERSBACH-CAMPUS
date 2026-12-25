@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Security Checklist & Oracle Compliance — ITS PQ Monitor</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 11pt;
+    color: #1a1a2e;
+    background: #fff;
+    padding: 40px;
+    max-width: 900px;
+    margin: auto;
+  }
+
+  .cover {
+    text-align: center;
+    padding: 60px 0 40px;
+    border-bottom: 3px solid #0a3d62;
+    margin-bottom: 40px;
+  }
+
+  .cover h1 {
+    font-size: 24pt;
+    color: #0a3d62;
+    margin-bottom: 8px;
+  }
+
+  .cover h2 {
+    font-size: 14pt;
+    font-weight: normal;
+    color: #444;
+    margin-bottom: 24px;
+  }
+
+  .cover .meta {
+    font-size: 10pt;
+    color: #666;
+    line-height: 1.8;
+  }
+
+  .cover .badge {
+    display: inline-block;
+    background: #0a3d62;
+    color: white;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 9pt;
+    margin-top: 12px;
+  }
+
+  h2.section {
+    font-size: 14pt;
+    color: #0a3d62;
+    border-left: 5px solid #0a3d62;
+    padding-left: 12px;
+    margin: 36px 0 16px;
+  }
+
+  h3.subsection {
+    font-size: 11pt;
+    color: #1a5276;
+    margin: 24px 0 10px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #d5e8f0;
+  }
+
+  p {
+    line-height: 1.7;
+    color: #333;
+    margin-bottom: 10px;
+  }
+
+  .checklist {
+    list-style: none;
+    margin: 0 0 12px 0;
+  }
+
+  .checklist li {
+    padding: 7px 10px 7px 36px;
+    position: relative;
+    border-bottom: 1px solid #f0f4f8;
+    line-height: 1.5;
+  }
+
+  .checklist li:before {
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #0a3d62;
+    border-radius: 3px;
+  }
+
+  .checklist li.done:before {
+    background: #0a3d62;
+    content: '✓';
+    color: white;
+    font-size: 9pt;
+    text-align: center;
+    line-height: 12px;
+  }
+
+  .priority-box {
+    background: #eaf4fb;
+    border-left: 4px solid #1a5276;
+    padding: 14px 18px;
+    margin: 20px 0;
+    border-radius: 4px;
+  }
+
+  .priority-box strong {
+    color: #0a3d62;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 10.5pt;
+  }
+
+  th {
+    background: #0a3d62;
+    color: white;
+    padding: 10px 14px;
+    text-align: left;
+  }
+
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid #e0eaf2;
+  }
+
+  tr:nth-child(even) td {
+    background: #f5f9fc;
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 9pt;
+    font-weight: bold;
+  }
+
+  .tag.yes  { background: #d4efdf; color: #1e8449; }
+  .tag.no   { background: #fadbd8; color: #c0392b; }
+  .tag.done { background: #d4efdf; color: #1e8449; }
+  .tag.todo { background: #fdebd0; color: #d35400; }
+
+  .arch-box {
+    background: #1a1a2e;
+    color: #00e676;
+    font-family: 'Courier New', monospace;
+    font-size: 9.5pt;
+    padding: 20px;
+    border-radius: 6px;
+    margin: 16px 0;
+    line-height: 1.8;
+    white-space: pre;
+  }
+
+  .footer {
+    margin-top: 60px;
+    padding-top: 16px;
+    border-top: 2px solid #0a3d62;
+    text-align: center;
+    font-size: 9pt;
+    color: #888;
+  }
+
+  @media print {
+    body { padding: 20px; }
+    .cover { padding: 30px 0 20px; }
+    h2.section { page-break-before: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <h1>Security Checklist &amp; Oracle Compliance</h1>
+  <h2>ITS Power Quality Monitor — TH Köln Campus Gummersbach</h2>
+  <div class="meta">
+    Project: GM Campus Power Quality System<br>
+    Team: Gaurav Lokhande · Krishnapriya Nair · Hanna Pohl<br>
+    Supervisors: Prof. Dr. Michael Freiburg · Prof. Dr. Felix Hackelöer<br>
+    Date: 25 December 2026
+  </div>
+  <div class="badge">Confidential — Internal Use Only</div>
+</div>
+
+
+<!-- SECTION 1: ORACLE COMPLIANCE -->
+<h2 class="section">1. Oracle Cloud — Compliance Overview</h2>
+
+<p>
+  The ITS PQ Monitor is planned for deployment on Oracle Cloud Free Tier (Always Free).
+  This section documents the compliance considerations for storing campus infrastructure
+  data on an external cloud provider.
+</p>
+
+<h3 class="subsection">1.1 What Data Lives on Oracle</h3>
+<table>
+  <tr><th>Data</th><th>Sensitivity</th><th>Personal Data?</th></tr>
+  <tr><td>Campus energy meter readings (1-min, 10-min)</td><td>Low</td><td><span class="tag no">No</span></td></tr>
+  <tr><td>Power quality parameters (voltage, THD, frequency)</td><td>Low</td><td><span class="tag no">No</span></td></tr>
+  <tr><td>Meter online/offline status</td><td>Low</td><td><span class="tag no">No</span></td></tr>
+  <tr><td>User accounts (hashed passwords, roles)</td><td>Medium</td><td><span class="tag yes">Yes</span></td></tr>
+  <tr><td>Audit log (login events, IP addresses)</td><td>Medium</td><td><span class="tag yes">Yes</span></td></tr>
+  <tr><td>Sciebo WebDAV credentials (in .env)</td><td>High</td><td><span class="tag no">No</span></td></tr>
+</table>
+
+<h3 class="subsection">1.2 GDPR Compliance</h3>
+<table>
+  <tr><th>Requirement</th><th>Status</th><th>Detail</th></tr>
+  <tr><td>Data stored in EU</td><td><span class="tag yes">Yes</span></td><td>Oracle Frankfurt Data Center — Germany</td></tr>
+  <tr><td>Personal data minimised</td><td><span class="tag yes">Yes</span></td><td>Only email/username + hashed password stored</td></tr>
+  <tr><td>Data encrypted in transit</td><td><span class="tag yes">Yes</span></td><td>Cloudflare HTTPS, SSH encrypted</td></tr>
+  <tr><td>Access controlled</td><td><span class="tag yes">Yes</span></td><td>Role-based (Admin/Operator/Viewer)</td></tr>
+  <tr><td>Audit trail</td><td><span class="tag yes">Yes</span></td><td>All actions logged with IP and timestamp</td></tr>
+  <tr><td>Supervisor approval obtained</td><td><span class="tag todo">Pending</span></td><td>To be confirmed with Prof. Freiburg / Prof. Hackelöer</td></tr>
+</table>
+
+<h3 class="subsection">1.3 Oracle's Rights and Limitations</h3>
+<table>
+  <tr><th>Oracle CAN</th><th>Oracle CANNOT</th></tr>
+  <tr><td>Access physical hardware as infrastructure provider</td><td>Read or sell your data commercially</td></tr>
+  <tr><td>Suspend VM for terms of service violations</td><td>Share data with third parties (by policy)</td></tr>
+  <tr><td>Comply with legal/court orders</td><td>Access VM without cause or notification</td></tr>
+  <tr><td>See network traffic metadata</td><td>Mine data for advertising or profiling</td></tr>
+</table>
+
+<div class="priority-box">
+  <strong>Action Required:</strong> Before deploying to Oracle Cloud, obtain written approval
+  from project supervisors (Prof. Freiburg / Prof. Hackelöer) confirming that campus meter
+  data may be stored on an external cloud provider.
+</div>
+
+<h3 class="subsection">1.4 Deployment Architecture</h3>
+<div class="arch-box">Campus Meters → Sciebo (TH Köln cloud) → Oracle VM (Frankfurt)
+                                                       |
+                                              Cloudflare Zero Trust
+                                                       |
+                                            Team devices (phone/PC)</div>
+
+<p>
+  Sciebo acts as a buffer — meters never communicate directly with Oracle.
+  The system is read-only with respect to meters: it cannot control or modify any equipment.
+</p>
+
+
+<!-- SECTION 2: SECURITY CHECKLIST -->
+<h2 class="section">2. Security Checklist</h2>
+
+<div class="priority-box">
+  <strong>Priority Order:</strong>
+  Network Security → Application Security → Data Security → OT/Meter Security → Code Security → Team Security → Compliance
+</div>
+
+<h3 class="subsection">2.1 Network Security</h3>
+<ul class="checklist">
+  <li>Firewall on Oracle VM — only allow port 443 (Cloudflare) and port 22 (SSH)</li>
+  <li>Block port 8000 from public internet — only Cloudflare tunnel reaches it</li>
+  <li>SSH key authentication — disable password login on Oracle VM</li>
+  <li>Restrict SSH access to known IPs only</li>
+  <li>Use Cloudflare Tunnel — no open inbound ports needed</li>
+</ul>
+
+<h3 class="subsection">2.2 Application Security</h3>
+<ul class="checklist">
+  <li>Cloudflare Zero Trust — only approved team emails can access dashboard</li>
+  <li>HTTPS only — Cloudflare handles TLS termination automatically</li>
+  <li>Session timeout — 8 hours (consider reducing for Viewer role)</li>
+  <li class="done">Account lockout after 3 failed login attempts — already implemented</li>
+  <li class="done">Role-based access control (Admin / Operator / Viewer) — already implemented</li>
+  <li class="done">CSRF, XSS, SQL injection protection — handled by FastAPI + parameterised queries</li>
+</ul>
+
+<h3 class="subsection">2.3 Data Security</h3>
+<ul class="checklist">
+  <li class="done">Never commit .env to GitHub — already in .gitignore</li>
+  <li>Encrypt energy.db at rest on Oracle VM</li>
+  <li>Rotate Sciebo password regularly (every 3 months)</li>
+  <li>Rotate SECRET_KEY periodically</li>
+  <li>Regular backups of energy.db to a second location</li>
+  <li>Share .env only via secure channel — not WhatsApp or email</li>
+</ul>
+
+<h3 class="subsection">2.4 OT / Meter Security</h3>
+<ul class="checklist">
+  <li class="done">Read-only access to meters — system cannot control any equipment</li>
+  <li class="done">Sciebo as buffer — meters never talk directly to the application</li>
+  <li>Never expose the campus meter network to the internet</li>
+  <li>Confirm with campus IT that the WebDAV endpoint is access-controlled</li>
+</ul>
+
+<h3 class="subsection">2.5 Code Security</h3>
+<ul class="checklist">
+  <li>Run pip-audit regularly to check for vulnerable Python libraries</li>
+  <li>Keep Docker base images updated (python:3.11-slim)</li>
+  <li class="done">No hardcoded credentials in code — all via .env</li>
+  <li class="done">Audit log for all user actions — already implemented</li>
+  <li>Set up GitHub Dependabot alerts for dependency vulnerabilities</li>
+</ul>
+
+<h3 class="subsection">2.6 Team Security</h3>
+<ul class="checklist">
+  <li class="done">Each team member has a personal account — no shared logins</li>
+  <li>Remove accounts immediately when a team member leaves</li>
+  <li>Each member uses their own .env — never share via public channels</li>
+  <li>Use strong passwords meeting the system's complexity rules</li>
+</ul>
+
+<h3 class="subsection">2.7 Compliance</h3>
+<ul class="checklist">
+  <li>Get supervisor approval before deploying to Oracle Cloud</li>
+  <li class="done">Data stored on German server (Oracle Frankfurt) — GDPR compliant</li>
+  <li>Document what data is stored, where, and for how long</li>
+  <li>Align with IEC 62443 (industrial system security) for the OT side</li>
+  <li>Align with OWASP Top 10 for the web application side</li>
+</ul>
+
+
+<!-- SECTION 3: SUMMARY TABLE -->
+<h2 class="section">3. Summary — Done vs. Remaining</h2>
+
+<table>
+  <tr><th>Area</th><th>Items Done</th><th>Items Remaining</th></tr>
+  <tr><td>Network</td><td>0</td><td>5</td></tr>
+  <tr><td>Application</td><td>3</td><td>3</td></tr>
+  <tr><td>Data</td><td>1</td><td>5</td></tr>
+  <tr><td>OT / Meter</td><td>2</td><td>2</td></tr>
+  <tr><td>Code</td><td>2</td><td>3</td></tr>
+  <tr><td>Team</td><td>1</td><td>3</td></tr>
+  <tr><td>Compliance</td><td>1</td><td>4</td></tr>
+  <tr><td><strong>Total</strong></td><td><strong>10</strong></td><td><strong>25</strong></td></tr>
+</table>
+
+<div class="priority-box">
+  <strong>Immediate priorities before Oracle deployment:</strong><br>
+  1. Get supervisor approval &nbsp;|&nbsp;
+  2. Set up SSH key auth &nbsp;|&nbsp;
+  3. Configure Oracle firewall &nbsp;|&nbsp;
+  4. Enable Cloudflare Zero Trust
+</div>
+
+
+<!-- FOOTER -->
+<div class="footer">
+  ITS Power Quality Monitor · TH Köln Campus Gummersbach · 2026/27 Winter Semester<br>
+  This document is for internal project use only. Do not distribute externally.
+</div>
+
+</body>
+</html>

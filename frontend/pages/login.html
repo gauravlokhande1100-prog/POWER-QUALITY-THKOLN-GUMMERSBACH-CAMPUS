@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login — Pragmatic Energy Solutions</title>
+<link rel="stylesheet" href="/static/css/style.css?v=7">
+</head>
+<body class="login-page">
+
+<!-- Background: full-page campus photo -->
+<div class="login-bg">
+  <img src="/static/images/campus.jpg" alt="TH Köln Campus">
+  <div class="login-bg-overlay"></div>
+  <div class="login-bg-label">TH Köln · Gummersbach Campus</div>
+</div>
+
+<!-- Login card: centered over the photo -->
+<div class="login-card">
+  <div class="login-brand">
+    <img src="/static/images/pragmatic-logo.png" alt="Pragmatic Energy Solutions" style="height:44px;width:auto;margin-bottom:8px;">
+    <p style="font-size:0.72rem;color:rgba(255,255,255,0.45);margin:0 0 10px;letter-spacing:0.04em;">Power Quality Monitor for TH Köln</p>
+    <img src="/static/images/thkoeln-logo.png" alt="TH Köln" class="thkoeln-logo-login">
+  </div>
+
+  <form class="login-form" id="loginForm">
+    <div>
+      <label for="username">Username</label>
+      <input type="text" id="username" autocomplete="username" placeholder="admin" required>
+    </div>
+    <div>
+      <label for="password">Password</label>
+      <input type="password" id="password" autocomplete="current-password" placeholder="••••••" required>
+    </div>
+    <div id="loginError" class="login-error" hidden></div>
+    <button type="submit" class="btn-login" id="loginBtn">Sign in</button>
+    <div style="text-align:center;margin-top:12px;">
+      <a href="#" class="forgot-link" onclick="toggleForgot(event)">Forgot password?</a>
+    </div>
+  </form>
+
+  <div id="forgotPanel" class="forgot-panel" hidden>
+    <div class="forgot-icon">🔑</div>
+    <h3 style="margin:0 0 8px;font-size:1rem;">Reset Password</h3>
+    <p style="margin:0 0 14px;font-size:0.82rem;color:rgba(255,255,255,0.6);line-height:1.5;">
+      Enter your username to submit a reset request.<br>
+      Your administrator will be notified and reset your password.
+    </p>
+    <div style="margin-bottom:12px;text-align:left;">
+      <label style="font-size:0.78rem;color:rgba(255,255,255,0.55);display:block;margin-bottom:5px;">Username</label>
+      <input type="text" id="forgotUsername" autocomplete="username" placeholder="Your username"
+             style="width:100%;padding:9px 12px;border-radius:6px;border:1px solid #334155;
+                    background:#0d1117;color:#fff;font-size:0.88rem;box-sizing:border-box;">
+    </div>
+    <div id="forgotStatus" style="font-size:0.8rem;margin-bottom:10px;min-height:1.2em;"></div>
+    <button class="btn-login" id="forgotBtn" onclick="submitForgot()">Request Reset</button>
+    <button class="btn-login" onclick="toggleForgot(event)" style="background:#1e2a38;color:#94a3b8;border:1px solid #334155;margin-top:8px;">
+      ← Back to Sign In
+    </button>
+  </div>
+</div>
+
+<style>
+.forgot-link {
+    color: rgba(0,230,118,0.6);
+    font-size: 0.78rem;
+    text-decoration: none;
+    transition: color 0.15s;
+}
+.forgot-link:hover { color: #00e676; }
+.forgot-panel {
+    padding: 10px 4px 4px;
+    text-align: center;
+    color: #fff;
+    animation: fadeIn 0.2s ease;
+}
+.forgot-icon { font-size: 2rem; margin-bottom: 10px; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+</style>
+
+<script>
+function toggleForgot(e) {
+    e.preventDefault();
+    const form  = document.getElementById("loginForm");
+    const panel = document.getElementById("forgotPanel");
+    const isHidden = panel.hidden;
+    form.hidden  =  isHidden;
+    panel.hidden = !isHidden;
+    // Clear state when switching back
+    if (!isHidden) {
+        document.getElementById("forgotUsername").value = "";
+        document.getElementById("forgotStatus").textContent = "";
+        document.getElementById("forgotBtn").disabled = false;
+    }
+}
+
+async function submitForgot() {
+    const username = document.getElementById("forgotUsername").value.trim();
+    const status   = document.getElementById("forgotStatus");
+    const btn      = document.getElementById("forgotBtn");
+
+    if (!username) {
+        status.style.color = "#ef4444";
+        status.textContent = "Please enter your username.";
+        return;
+    }
+
+    btn.disabled = true;
+    status.style.color = "rgba(255,255,255,0.5)";
+    status.textContent = "Submitting…";
+
+    try {
+        const resp = await fetch("/api/forgot-password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username }),
+        });
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.detail || `Server error (${resp.status})`);
+        }
+        status.style.color = "#00e676";
+        status.textContent = "Request submitted. Contact your administrator to complete the reset.";
+    } catch (err) {
+        status.style.color = "#ef4444";
+        status.textContent = err.message || "Could not reach the server. Try again later.";
+        btn.disabled = false;
+    }
+}
+
+document.getElementById("loginForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const btn      = document.getElementById("loginBtn");
+    const errorEl  = document.getElementById("loginError");
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+
+    btn.disabled    = true;
+    btn.textContent = "Signing in…";
+    errorEl.hidden  = true;
+
+    try {
+        const resp = await fetch("/api/login", {
+            method:  "POST",
+            headers: { "Content-Type": "application/json" },
+            body:    JSON.stringify({ username, password }),
+        });
+
+        const data = await resp.json();
+
+        if (!resp.ok) {
+            throw new Error(data.detail || "Login failed");
+        }
+
+        sessionStorage.setItem("pq_token", data.token);
+        sessionStorage.setItem("pq_user",  JSON.stringify({ username: data.username, role: data.role }));
+        window.location.href = "/";
+
+    } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.hidden      = false;
+        btn.disabled        = false;
+        btn.textContent     = "Sign in";
+    }
+});
+</script>
+</body>
+</html>

@@ -7,7 +7,11 @@ __pycache__/
 
 # Local databases and raw data
 *.sqlite3
+*.db
+*.db-shm
+*.db-wal
 data/raw/
+database/downloads/
 
 # Editor and system files
 .vscode/

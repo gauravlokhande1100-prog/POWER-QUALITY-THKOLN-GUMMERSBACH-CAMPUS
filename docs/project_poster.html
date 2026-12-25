@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PQ Monitor — Project Structure</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #0f1117;
+    color: #e0e0e0;
+    padding: 40px;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .header h1 {
+    font-size: 2.4rem;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 2px;
+  }
+  .header p {
+    color: #888;
+    margin-top: 6px;
+    font-size: 0.95rem;
+    letter-spacing: 1px;
+  }
+  .badge {
+    display: inline-block;
+    background: #1e88e5;
+    color: #fff;
+    font-size: 0.75rem;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-top: 10px;
+    letter-spacing: 1px;
+  }
+
+  /* ── Grid ── */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 2fr 1fr;
+    gap: 20px;
+    max-width: 1300px;
+    margin: 0 auto;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: #1a1d27;
+    border-radius: 12px;
+    padding: 20px;
+    border: 1px solid #2a2d3a;
+  }
+  .card h2 {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #888;
+    margin-bottom: 14px;
+  }
+
+  /* ── Phase tags ── */
+  .phase-tag {
+    display: inline-block;
+    font-size: 0.65rem;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .done   { background: #1b4332; color: #40c97a; border: 1px solid #40c97a; }
+  .p2     { background: #1a2744; color: #5b9cf6; border: 1px solid #5b9cf6; }
+  .p3     { background: #3b1f3b; color: #c77dff; border: 1px solid #c77dff; }
+  .p4     { background: #3b2800; color: #f4a261; border: 1px solid #f4a261; }
+
+  /* ── Flow ── */
+  .flow {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .flow-row {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .flow-box {
+    flex: 1;
+    background: #12151f;
+    border-radius: 10px;
+    padding: 14px 16px;
+    border-left: 4px solid;
+    position: relative;
+  }
+  .flow-box.green  { border-color: #40c97a; }
+  .flow-box.blue   { border-color: #5b9cf6; }
+  .flow-box.purple { border-color: #c77dff; }
+  .flow-box.orange { border-color: #f4a261; }
+
+  .flow-box h3 {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 6px;
+  }
+  .flow-box ul {
+    list-style: none;
+    padding: 0;
+  }
+  .flow-box ul li {
+    font-size: 0.75rem;
+    color: #aaa;
+    padding: 2px 0;
+  }
+  .flow-box ul li::before {
+    content: "› ";
+    color: #555;
+  }
+  .arrow {
+    text-align: center;
+    font-size: 1.2rem;
+    color: #444;
+    padding: 2px 0;
+  }
+
+  /* ── Side panels ── */
+  .service-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #12151f;
+    border-radius: 8px;
+    margin-bottom: 8px;
+  }
+  .service-icon {
+    font-size: 1.1rem;
+    width: 28px;
+    text-align: center;
+  }
+  .service-label {
+    font-size: 0.8rem;
+    color: #ccc;
+    font-weight: 500;
+  }
+  .service-desc {
+    font-size: 0.68rem;
+    color: #666;
+    margin-top: 2px;
+  }
+
+  /* ── Data flow arrow strip ── */
+  .data-flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: #12151f;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .df-node {
+    background: #1e2235;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 0.72rem;
+    color: #ccc;
+    white-space: nowrap;
+  }
+  .df-arr { color: #444; font-size: 1rem; }
+
+  /* ── Role table ── */
+  .role-table { width: 100%; border-collapse: collapse; }
+  .role-table th {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #666;
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid #2a2d3a;
+  }
+  .role-table td {
+    font-size: 0.72rem;
+    color: #aaa;
+    padding: 6px 8px;
+    border-bottom: 1px solid #1e2130;
+  }
+  .yes { color: #40c97a; font-weight: 600; }
+  .no  { color: #555; }
+  .partial { color: #f4a261; font-size: 0.65rem; }
+
+  /* ── Team ── */
+  .team-item {
+    background: #12151f;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border-left: 3px solid #5b9cf6;
+  }
+  .team-name { font-size: 0.8rem; color: #fff; font-weight: 600; }
+  .team-role { font-size: 0.68rem; color: #5b9cf6; margin-top: 2px; }
+  .team-task { font-size: 0.68rem; color: #777; margin-top: 4px; }
+
+  /* ── Footer ── */
+  .footer {
+    text-align: center;
+    margin-top: 30px;
+    color: #444;
+    font-size: 0.72rem;
+    letter-spacing: 1px;
+  }
+
+  .section-title {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #555;
+    margin-bottom: 10px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <h1>PQ MONITOR</h1>
+  <p>Power Quality Monitoring System — TH Köln · Group 3 · 2026/27</p>
+  <span class="badge">FULL PROJECT ARCHITECTURE</span>
+</div>
+
+<!-- Data Flow Strip -->
+<div style="max-width:1300px; margin: 0 auto 20px;">
+  <div class="data-flow">
+    <div class="df-node">⚡ PQ Meters (Modbus)</div>
+    <span class="df-arr">→</span>
+    <div class="df-node">PQ-Monitor Collector</div>
+    <span class="df-arr">→</span>
+    <div class="df-node">☁ Sciebo (WebDAV)</div>
+    <span class="df-arr">→</span>
+    <div class="df-node">sync.py (60s)</div>
+    <span class="df-arr">→</span>
+    <div class="df-node" style="border: 1px solid #40c97a; color:#40c97a;">energy.db (SQLite)</div>
+    <span class="df-arr">→</span>
+    <div class="df-node" style="border: 1px solid #5b9cf6; color:#5b9cf6;">FastAPI (port 8000)</div>
+    <span class="df-arr">→ JSON →</span>
+    <div class="df-node" style="border: 1px solid #c77dff; color:#c77dff;">Frontend (port 3000)</div>
+    <span class="df-arr">→</span>
+    <div class="df-node">👤 User (Browser)</div>
+  </div>
+  <div style="text-align:center; font-size:0.7rem; color:#555; margin-top:6px;">
+    Frontend never touches energy.db directly — all data comes through the API as JSON
+  </div>
+</div>
+
+<!-- Main Grid -->
+<div class="grid">
+
+  <!-- Left: Services + Team -->
+  <div>
+    <div class="card" style="margin-bottom:16px;">
+      <h2>Backend Services</h2>
+
+      <div class="service-item">
+        <div class="service-icon">🔐</div>
+        <div>
+          <div class="service-label">User Administration</div>
+          <div class="service-desc">Login · JWT · Roles (Admin / Operator / Viewer)</div>
+        </div>
+      </div>
+
+      <div class="service-item">
+        <div class="service-icon">📊</div>
+        <div>
+          <div class="service-label">Data Service</div>
+          <div class="service-desc">Live values · 1-min history · 10-min harmonics</div>
+        </div>
+      </div>
+
+      <div class="service-item">
+        <div class="service-icon">🔔</div>
+        <div>
+          <div class="service-label">Alarms</div>
+          <div class="service-desc">Threshold rules · Trigger events · Acknowledge</div>
+        </div>
+      </div>
+
+      <div class="service-item">
+        <div class="service-icon">📄</div>
+        <div>
+          <div class="service-label">Reports</div>
+          <div class="service-desc">PDF / Excel export · Daily & weekly summaries</div>
+        </div>
+      </div>
+
+      <div class="service-item">
+        <div class="service-icon">🔮</div>
+        <div>
+          <div class="service-label">Forecast</div>
+          <div class="service-desc">Next-day prediction · ML model (Prophet/ARIMA)</div>
+        </div>
+      </div>
+
+      <div class="service-item">
+        <div class="service-icon">📧</div>
+        <div>
+          <div class="service-label">Notifications</div>
+          <div class="service-desc">Email alerts · Push (PWA) · Alarm-triggered</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Team</h2>
+      <div class="team-item">
+        <div class="team-name">Gaurav</div>
+        <div class="team-role">Phase 1 + 4 — Database & Deployment</div>
+        <div class="team-task">sync.py · schema.py · Docker · energy.db · Cloudflare Tunnel</div>
+      </div>
+      <div class="team-item" style="border-color:#40c97a;">
+        <div class="team-name">KP</div>
+        <div class="team-role" style="color:#40c97a;">Phase 2 — Backend API</div>
+        <div class="team-task">FastAPI · Auth · Endpoints · Services · Reports · Forecast</div>
+      </div>
+      <div class="team-item" style="border-color:#c77dff;">
+        <div class="team-name">Hanna</div>
+        <div class="team-role" style="color:#c77dff;">Phase 3 — Frontend</div>
+        <div class="team-task">Dashboard · Charts · PWA · Responsive UI · Alarms UI</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Center: 4 Phases -->
+  <div>
+    <div class="card">
+      <h2>4-Phase Architecture</h2>
+      <div class="flow">
+
+        <div class="flow-box green">
+          <span class="phase-tag done">PHASE 1 — DONE</span>
+          <h3>Database & Continuous Sync — Gaurav</h3>
+          <div style="font-family:monospace; font-size:0.72rem; color:#aaa; line-height:1.9; margin-top:8px;">
+            <span style="color:#40c97a;">database/</span><br>
+            &nbsp;├── sync.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← WebDAV → SQLite · 60s loop</span><br>
+            &nbsp;├── schema.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← all table definitions</span><br>
+            &nbsp;├── config.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← .env · paths · settings</span><br>
+            &nbsp;├── status.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← health check CLI</span><br>
+            &nbsp;├── Dockerfile &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← sync container</span><br>
+            &nbsp;├── requirements.txt<br>
+            &nbsp;└── <span style="color:#40c97a;">energy.db</span> &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← SQLite · WAL mode</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── measurements_1min &nbsp;<span style="color:#555;">1-min · 9.6M rows</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── harmonics_10min &nbsp;&nbsp;<span style="color:#555;">10-min · 3.2M rows</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── live_values &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">latest per meter</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── meters_online &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">5 meters · online status</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── users · roles · audit_log<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── alarms · alarm_events
+          </div>
+        </div>
+
+        <div class="arrow">↓</div>
+
+        <div class="flow-box blue">
+          <span class="phase-tag p2">PHASE 2 — NEXT</span>
+          <h3>Backend API (FastAPI) — KP</h3>
+          <div style="font-family:monospace; font-size:0.72rem; color:#aaa; line-height:1.9; margin-top:8px;">
+            <span style="color:#5b9cf6;">backend/</span><br>
+            &nbsp;├── main.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← FastAPI entry point</span><br>
+            &nbsp;├── config.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← DB path, JWT, debug</span><br>
+            &nbsp;├── Dockerfile<br>
+            &nbsp;│<br>
+            &nbsp;├── <span style="color:#f4a261;">auth/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← User Administration</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── router.py &nbsp;&nbsp;<span style="color:#555;">POST /login /logout</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── service.py &nbsp;<span style="color:#555;">JWT · bcrypt</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;└── models.py &nbsp;&nbsp;<span style="color:#555;">User · Token schemas</span><br>
+            &nbsp;│<br>
+            &nbsp;├── <span style="color:#40c97a;">data/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← Measurements</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── router.py &nbsp;&nbsp;<span style="color:#555;">GET /live /data /harmonics</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;└── service.py &nbsp;<span style="color:#555;">DB queries · downsample</span><br>
+            &nbsp;│<br>
+            &nbsp;├── <span style="color:#ff6b6b;">alarms/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← Alarm Management</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── router.py &nbsp;&nbsp;<span style="color:#555;">GET/POST /alarms /ack</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;└── service.py &nbsp;<span style="color:#555;">threshold evaluation</span><br>
+            &nbsp;│<br>
+            &nbsp;├── <span style="color:#c77dff;">reports/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← PDF / Excel Export</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── router.py &nbsp;&nbsp;<span style="color:#555;">GET /reports/generate</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;└── service.py &nbsp;<span style="color:#555;">reportlab · openpyxl</span><br>
+            &nbsp;│<br>
+            &nbsp;├── <span style="color:#ffd166;">forecast/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← Next-day Prediction</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── router.py &nbsp;&nbsp;<span style="color:#555;">GET /forecast/next-day</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;└── service.py &nbsp;<span style="color:#555;">Prophet / ARIMA model</span><br>
+            &nbsp;│<br>
+            &nbsp;└── <span style="color:#06d6a0;">notifications/</span> &nbsp;&nbsp;<span style="color:#555;">← Email & Push Alerts</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── router.py &nbsp;&nbsp;<span style="color:#555;">GET /notifications</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── service.py &nbsp;<span style="color:#555;">SMTP · PWA push</span>
+          </div>
+        </div>
+
+        <div class="arrow">↓</div>
+
+        <div class="flow-box purple">
+          <span class="phase-tag p3">PHASE 3</span>
+          <h3>Frontend Dashboard (PWA) — Hanna</h3>
+          <div style="font-family:monospace; font-size:0.72rem; color:#aaa; line-height:1.9; margin-top:8px;">
+            <span style="color:#c77dff;">frontend/</span><br>
+            &nbsp;├── Dockerfile<br>
+            &nbsp;├── <span style="color:#c77dff;">pages/</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── login.html &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← JWT login</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── dashboard.html &nbsp;<span style="color:#555;">← live values · meter status</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── history.html &nbsp;&nbsp;&nbsp;<span style="color:#555;">← time-series charts</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── harmonics.html &nbsp;<span style="color:#555;">← spectrum visualization</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── alarms.html &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← view · acknowledge</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── reports.html &nbsp;&nbsp;&nbsp;<span style="color:#555;">← generate · download</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── forecast.html &nbsp;&nbsp;<span style="color:#555;">← next-day prediction</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;└── admin.html &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← user mgmt (Admin only)</span><br>
+            &nbsp;├── <span style="color:#c77dff;">js/</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── api.js &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← all fetch/API calls</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── charts.js &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← Chart.js wrappers</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;└── auth.js &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← JWT token management</span><br>
+            &nbsp;├── css/style.css<br>
+            &nbsp;└── <span style="color:#c77dff;">PWA</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← offline cache · installable</span>
+          </div>
+        </div>
+
+        <div class="arrow">↓</div>
+
+        <div class="flow-box orange">
+          <span class="phase-tag p4">PHASE 4</span>
+          <h3>Deployment & Redundancy — Gaurav</h3>
+          <div style="font-family:monospace; font-size:0.72rem; color:#aaa; line-height:1.9; margin-top:8px;">
+            <span style="color:#f4a261;">ITS_PM/</span><br>
+            &nbsp;├── <span style="color:#f4a261;">docker-compose.yml</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── sync &nbsp;&nbsp;<span style="color:#555;">← restart:always · writes energy.db</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;├── api &nbsp;&nbsp;&nbsp;<span style="color:#555;">← port 8000 · reads energy.db</span><br>
+            &nbsp;│&nbsp;&nbsp;&nbsp;└── web &nbsp;&nbsp;&nbsp;<span style="color:#555;">← port 3000 · serves frontend</span><br>
+            &nbsp;├── .env &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← credentials (not in git)</span><br>
+            &nbsp;│<br>
+            &nbsp;└── <span style="color:#f4a261;">Redundancy</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── Gaurav &nbsp;&nbsp;&nbsp;<span style="color:#555;">docker-compose up -d</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── KP &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">docker-compose up -d</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── Hanna &nbsp;&nbsp;&nbsp;<span style="color:#555;">docker-compose up -d</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── Sciebo &nbsp;&nbsp;<span style="color:#555;">← source of truth for all</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── Cloudflare Tunnel &nbsp;<span style="color:#555;">← public URL</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── PWA cache &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#555;">← offline fallback</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Access + DB -->
+  <div>
+    <div class="card" style="margin-bottom:16px;">
+      <h2>Role Access</h2>
+      <table class="role-table">
+        <tr>
+          <th>Page</th>
+          <th>Admin</th>
+          <th>Oper.</th>
+          <th>Viewer</th>
+        </tr>
+        <tr>
+          <td>Dashboard</td>
+          <td class="yes">✓</td>
+          <td class="yes">✓</td>
+          <td class="yes">✓</td>
+        </tr>
+        <tr>
+          <td>History</td>
+          <td class="yes">✓</td>
+          <td class="yes">✓</td>
+          <td class="yes">✓</td>
+        </tr>
+        <tr>
+          <td>Harmonics</td>
+          <td class="yes">✓</td>
+          <td class="yes">✓</td>
+          <td class="yes">✓</td>
+        </tr>
+        <tr>
+          <td>Forecast</td>
+          <td class="yes">✓</td>
+          <td class="yes">✓</td>
+          <td class="yes">✓</td>
+        </tr>
+        <tr>
+          <td>Reports</td>
+          <td class="yes">✓</td>
+          <td class="yes">✓</td>
+          <td class="yes">✓</td>
+        </tr>
+        <tr>
+          <td>Alarms</td>
+          <td class="yes">✓</td>
+          <td class="partial">view+ack</td>
+          <td class="partial">view</td>
+        </tr>
+        <tr>
+          <td>User Admin</td>
+          <td class="yes">✓</td>
+          <td class="no">✗</td>
+          <td class="no">✗</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <h2>Database Tables</h2>
+      <div style="font-size:0.72rem; color:#aaa; line-height:2;">
+        <div style="color:#40c97a; font-weight:600; margin-bottom:4px;">Measurement</div>
+        measurements_1min &nbsp;·&nbsp; 1 min<br>
+        harmonics_10min &nbsp;·&nbsp; 10 min<br>
+        measurement_parameters<br>
+        <div style="color:#5b9cf6; font-weight:600; margin:8px 0 4px;">Live (60s)</div>
+        live_values<br>
+        meters_online<br>
+        <div style="color:#c77dff; font-weight:600; margin:8px 0 4px;">System</div>
+        users &nbsp;·&nbsp; roles &nbsp;·&nbsp; audit_log<br>
+        alarms &nbsp;·&nbsp; alarm_events<br>
+        imported_files
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5 Meters</h2>
+      <div style="font-size:0.72rem; color:#aaa; line-height:2.2;">
+        <span style="color:#5b9cf6;">R2115</span> · Floor 2<br>
+        <span style="color:#5b9cf6;">R2239</span> · Floor 2<br>
+        <span style="color:#5b9cf6;">R3105</span> · Floor 3<br>
+        <span style="color:#5b9cf6;">R3214</span> · Floor 3<br>
+        <span style="color:#5b9cf6;">R3236</span> · Floor 3
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  TH Köln · Power Quality Monitoring · Group 3 · Winter 2026/27
+</div>
+
+</body>
+</html>

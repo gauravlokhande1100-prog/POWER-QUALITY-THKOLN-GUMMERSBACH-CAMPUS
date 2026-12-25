@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>History — PQ Monitor</title>
+<link rel="stylesheet" href="/static/css/style.css?v=7">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+
+<div class="scada-wrap">
+  <!-- Sidebar -->
+  <aside class="scada-sidebar">
+    <div class="sidebar-brand">
+      <img src="/static/images/pragmatic-badge.png" class="sidebar-pragmatic-badge" alt="PES">
+      <div>
+        <div class="sidebar-brand-name">Pragmatic</div>
+        <div class="sidebar-brand-sub">Energy Solutions</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Monitor</div>
+      <a class="sidebar-link" data-page="dashboard" href="/"><span class="si">◉</span> Dashboard</a>
+      <a class="sidebar-link" data-page="history"   href="/history"><span class="si">⏱</span> History</a>
+      <a class="sidebar-link" data-page="harmonics" href="/harmonics"><span class="si">≋</span> Harmonics</a>
+      <div class="sidebar-section">Alerts</div>
+      <a class="sidebar-link" data-page="alarms" href="/alarms"><span class="si">⚠</span> Alarms <span class="alarm-badge" id="alarmBadge" hidden></span></a>
+      <div class="sidebar-section">Reports</div>
+      <a class="sidebar-link" data-page="reports"  href="/reports"><span class="si">≡</span> Reports</a>
+      <a class="sidebar-link" data-page="forecast" href="/forecast"><span class="si">↗</span> Forecast</a>
+      <div class="sidebar-section">System</div>
+      <a class="sidebar-link" data-page="admin" href="/admin"><span class="si">⚙</span> Admin</a>
+      <a class="sidebar-link" data-page="audit" href="/audit"><span class="si">☰</span> Audit</a>
+    </nav>
+    <div class="sidebar-footer">
+      <img src="/static/images/thkoeln-logo.png" alt="TH Köln" class="sidebar-thkoeln">
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="scada-main">
+    <div class="scada-topbar">
+      <div class="topbar-title">⏱ Measurement History</div>
+      <div class="topbar-right">
+        <span class="status-dot" id="navDot"></span>
+        <span id="nav-username">–</span>
+        <span class="role-badge" id="nav-role"></span>
+        <span class="topbar-time" id="topbarClock">––:––:––</span>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="scada-content">
+
+      <div class="page-header">
+        <h1>Measurement History</h1>
+        <p>1-minute resolution · select meter, category and measurement</p>
+      </div>
+
+      <!-- Selection -->
+      <div class="selection-bar" style="margin-bottom:24px;">
+        <div class="control-group">
+          <label for="meterSel">Measurement point</label>
+          <select id="meterSel"><option>Loading…</option></select>
+        </div>
+        <div class="control-group">
+          <label for="catSel">Category</label>
+          <select id="catSel">
+            <option value="power"        selected>Power</option>
+            <option value="current">Current</option>
+            <option value="voltage">Voltage</option>
+            <option value="power_quality">Power Quality</option>
+            <option value="energy">Energy</option>
+            <option value="network">Network</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="measSel">Measurement</label>
+          <select id="measSel"><option>Select category first</option></select>
+        </div>
+      </div>
+
+      <!-- Time range picker -->
+      <div class="range-bar">
+        <div class="control-group">
+          <label for="startInput">Start time</label>
+          <input type="datetime-local" id="startInput">
+        </div>
+        <div class="control-group">
+          <label for="endInput">End time</label>
+          <input type="datetime-local" id="endInput">
+        </div>
+        <div class="control-group" style="justify-content:flex-end;">
+          <button class="btn-load" id="loadBtn">Load</button>
+        </div>
+      </div>
+
+      <!-- Quick day shortcuts -->
+      <div class="day-nav">
+        <div class="day-nav-header">
+          <h3>Quick select</h3>
+          <div class="day-arrows">
+            <button class="nav-arrow" id="prevDay">&#10094;</button>
+            <span id="selectedDayLabel">–</span>
+            <button class="nav-arrow" id="nextDay">&#10095;</button>
+          </div>
+        </div>
+        <div class="day-buttons" id="dayButtons"></div>
+      </div>
+
+      <!-- KPI cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Latest value</div>
+          <div class="kpi-value" id="kpiLatest">–</div>
+          <div class="kpi-sub" id="kpiUnit">–</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Average</div>
+          <div class="kpi-value" id="kpiAvg">–</div>
+          <div class="kpi-sub">Selected range</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Maximum</div>
+          <div class="kpi-value" id="kpiMax">–</div>
+          <div class="kpi-sub">Selected range</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Data points</div>
+          <div class="kpi-value" id="kpiCount">–</div>
+          <div class="kpi-sub">1-minute values</div>
+        </div>
+      </div>
+
+      <!-- Chart -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <div>
+            <h3 id="chartTitle">Select a measurement</h3>
+            <p id="chartSub">Choose meter, category and measurement above</p>
+          </div>
+          <div class="series-toggles" id="seriesToggleBar"></div>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartCanvas"></canvas>
+        </div>
+        <div class="chart-status" id="chartStatus"></div>
+      </div>
+
+    </div><!-- /scada-content -->
+  </div><!-- /scada-main -->
+</div><!-- /scada-wrap -->
+
+<script src="/static/js/auth.js?v=4"></script>
+<script src="/static/js/api.js?v=6"></script>
+<script src="/static/js/charts.js?v=4"></script>
+<script>
+checkAuth();
+initNav();
+
+// ── Measurement definitions ───────────────────────────────────────────────────
+const MEASUREMENTS = {
+    power: [
+        { id: "active_power",   label: "Active power",   series: { L1:"p_l1_w",     L2:"p_l2_w",     L3:"p_l3_w",     Total:"p_total_w"    } },
+        { id: "reactive_power", label: "Reactive power", series: { L1:"q_l1_var",   L2:"q_l2_var",   L3:"q_l3_var",   Total:"q_total_var"  } },
+        { id: "apparent_power", label: "Apparent power", series: { L1:"s_l1_va",    L2:"s_l2_va",    L3:"s_l3_va",    Total:"s_total_va"   } },
+    ],
+    current: [
+        { id: "current",          label: "Current",          series: { L1:"i_l1_a",       L2:"i_l2_a",       L3:"i_l3_a",   N:"i_n_a",        Total:"i_sum_a"        } },
+        { id: "current_unbalance",label: "Current unbalance",series: { Total:"i_unbalance_pct" } },
+    ],
+    voltage: [
+        { id: "voltage_ln",       label: "Phase voltage L-N", series: { L1:"u_l1n_v",      L2:"u_l2n_v",      L3:"u_l3n_v"       } },
+        { id: "voltage_ll",       label: "Line voltage L-L",  series: { L1:"u_l1l2_v",     L2:"u_l2l3_v",     L3:"u_l3l1_v"      } },
+        { id: "voltage_unbalance",label: "Voltage unbalance", series: { Total:"u_unbalance_pct" } },
+    ],
+    power_quality: [
+        { id: "thd_u",    label: "Voltage THD",       series: { L1:"thd_u_l1_pct", L2:"thd_u_l2_pct", L3:"thd_u_l3_pct"                   } },
+        { id: "thd_i",    label: "Current THD",       series: { L1:"thd_i_l1_pct", L2:"thd_i_l2_pct", L3:"thd_i_l3_pct", N:"thd_i_n_pct"  } },
+        { id: "crest_i",  label: "Current crest",     series: { L1:"crest_i_l1",   L2:"crest_i_l2",   L3:"crest_i_l3",   N:"crest_i_n"    } },
+    ],
+    energy: [
+        { id: "energy_active",  label: "Active energy",  series: { Total:"energy_wh"              } },
+        { id: "energy_import",  label: "Energy import",  series: { Total:"energy_import_wh"       } },
+        { id: "energy_export",  label: "Energy export",  series: { Total:"energy_export_wh"       } },
+        { id: "energy_reactive",label: "Reactive energy",series: { Total:"energy_reactive_varh"   } },
+    ],
+    network: [
+        { id: "frequency",    label: "Frequency",    series: { Total:"f_hz"    } },
+        { id: "power_factor", label: "Power factor", series: { L1:"cosphi_l1", L2:"cosphi_l2", L3:"cosphi_l3", Total:"pf_total" } },
+    ],
+};
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let availableDays = [];
+let selectedDay   = null;
+let hiddenSeries  = new Set();
+let loadToken     = 0;
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+(async function boot() {
+    const meters = await api.meters().catch(() => []);
+    const sel    = document.getElementById("meterSel");
+    sel.innerHTML = meters.map(m => `<option value="${m}">${m}</option>`).join("");
+    if (meters.length) onMeterChange();
+})();
+
+// ── Populate measurement dropdown from category ───────────────────────────────
+function populateMeasurements() {
+    const cat  = document.getElementById("catSel").value;
+    const sel  = document.getElementById("measSel");
+    const list = MEASUREMENTS[cat] || [];
+    sel.innerHTML = list.map(m => `<option value="${m.id}">${m.label}</option>`).join("");
+}
+
+document.getElementById("catSel").addEventListener("change", () => {
+    populateMeasurements();
+    if (document.getElementById("startInput").value) loadChart();
+});
+
+document.getElementById("measSel").addEventListener("change", () => {
+    if (document.getElementById("startInput").value) loadChart();
+});
+
+populateMeasurements();
+
+// ── Meter change → fetch days ─────────────────────────────────────────────────
+document.getElementById("meterSel").addEventListener("change", onMeterChange);
+
+async function onMeterChange() {
+    const meter = document.getElementById("meterSel").value;
+    if (!meter) return;
+
+    const cat  = document.getElementById("catSel").value;
+    const meas = MEASUREMENTS[cat]?.[0];
+    if (!meas) return;
+
+    const params = Object.values(meas.series).join(",");
+    const result = await api.days(meter, params).catch(() => ({ days: [] }));
+    availableDays = result.days || [];
+
+    renderDayButtons();
+    if (availableDays.length) selectDay(availableDays[availableDays.length - 1]);
+}
+
+// ── Day shortcuts ─────────────────────────────────────────────────────────────
+function renderDayButtons() {
+    const container = document.getElementById("dayButtons");
+    const last15    = availableDays.slice(-15);
+    container.innerHTML = last15.map(d => `
+        <button class="day-btn ${d === selectedDay ? "active" : ""}"
+                onclick="selectDay('${d}')">${d.slice(5)}</button>
+    `).join("");
+
+    document.getElementById("prevDay").disabled = !availableDays.length ||
+        availableDays.indexOf(selectedDay) <= 0;
+    document.getElementById("nextDay").disabled = !availableDays.length ||
+        availableDays.indexOf(selectedDay) >= availableDays.length - 1;
+}
+
+function selectDay(day) {
+    selectedDay = day;
+    document.getElementById("selectedDayLabel").textContent = day;
+    // Populate datetime inputs with full-day range for this day
+    document.getElementById("startInput").value = day + "T00:00";
+    document.getElementById("endInput").value   = day + "T23:59";
+    renderDayButtons();
+    loadChart();
+}
+
+document.getElementById("prevDay").addEventListener("click", () => {
+    const i = availableDays.indexOf(selectedDay);
+    if (i > 0) selectDay(availableDays[i - 1]);
+});
+
+document.getElementById("nextDay").addEventListener("click", () => {
+    const i = availableDays.indexOf(selectedDay);
+    if (i < availableDays.length - 1) selectDay(availableDays[i + 1]);
+});
+
+// ── Load button & manual input changes ───────────────────────────────────────
+document.getElementById("loadBtn").addEventListener("click", loadChart);
+document.getElementById("startInput").addEventListener("change", loadChart);
+document.getElementById("endInput").addEventListener("change", loadChart);
+
+// ── Load and render chart ─────────────────────────────────────────────────────
+async function loadChart() {
+    const meter  = document.getElementById("meterSel").value;
+    const cat    = document.getElementById("catSel").value;
+    const measId = document.getElementById("measSel").value;
+    const start  = document.getElementById("startInput").value;
+    const end    = document.getElementById("endInput").value;
+    if (!meter || !start || !end || !measId) return;
+
+    const meas = (MEASUREMENTS[cat] || []).find(m => m.id === measId);
+    if (!meas) return;
+
+    const token = ++loadToken;
+    document.getElementById("chartStatus").textContent = "Loading…";
+
+    const params = Object.values(meas.series).join(",");
+    const result = await api.seriesRange(meter, params, start, end).catch(() => null);
+    if (token !== loadToken) return;
+
+    if (!result) {
+        document.getElementById("chartStatus").textContent = "Failed to load data.";
+        return;
+    }
+
+    document.getElementById("chartStatus").textContent = "";
+    document.getElementById("chartTitle").textContent  = meas.label;
+    document.getElementById("chartSub").textContent    = `${meter} · ${start.replace("T"," ")} → ${end.replace("T"," ")}`;
+
+    const datasets = [];
+    let unit = "";
+
+    for (const [key, param] of Object.entries(meas.series)) {
+        const s = result.series[param];
+        if (!s) continue;
+        unit = s.unit;
+        datasets.push({
+            key,
+            label:  key,
+            color:  SERIES_COLORS[key],
+            data:   s.data,
+            hidden: hiddenSeries.has(key),
+        });
+    }
+
+    renderLineChart("chartCanvas", datasets, unit);
+    renderToggles(datasets);
+
+    const primary = datasets.find(d => !d.hidden) || datasets[0];
+    if (primary) {
+        const kpis = calcKpis(primary.data);
+        document.getElementById("kpiLatest").textContent = fmt(kpis.latest);
+        document.getElementById("kpiAvg").textContent    = fmt(kpis.avg);
+        document.getElementById("kpiMax").textContent    = fmt(kpis.max);
+        document.getElementById("kpiCount").textContent  = kpis.count;
+        document.getElementById("kpiUnit").textContent   = unit;
+    }
+}
+
+// ── Series toggle buttons ─────────────────────────────────────────────────────
+function renderToggles(datasets) {
+    const bar = document.getElementById("seriesToggleBar");
+    bar.innerHTML = datasets.map(d => `
+        <button class="series-toggle ${hiddenSeries.has(d.key) ? "" : "active"}"
+                style="border-color:${d.color}; ${hiddenSeries.has(d.key) ? "" : "background:" + d.color}"
+                onclick="toggleSeries('${d.key}')">${d.key}</button>
+    `).join("");
+}
+
+function toggleSeries(key) {
+    if (hiddenSeries.has(key)) hiddenSeries.delete(key);
+    else hiddenSeries.add(key);
+    loadChart();
+}
+</script>
+</body>
+</html>
