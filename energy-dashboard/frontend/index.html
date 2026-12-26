@@ -34,12 +34,13 @@
     <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2"></script>
 
-    <!-- Order matters: i18n.js (texts), harmonics.js, dashboard.js (uses both), compare.js, periods.js -->
-    <script src="/static/js/i18n.js?v=19" defer></script>
-    <script src="/static/js/harmonics.js?v=19" defer></script>
-    <script src="/static/js/dashboard.js?v=19" defer></script>
-    <script src="/static/js/compare.js?v=19" defer></script>
-    <script src="/static/js/periods.js?v=19" defer></script>
+    <!-- Order matters: i18n.js (texts), harmonics.js, dashboard.js (uses both), compare.js, periods.js, forecast.js -->
+    <script src="/static/js/i18n.js?v=20" defer></script>
+    <script src="/static/js/harmonics.js?v=20" defer></script>
+    <script src="/static/js/dashboard.js?v=20" defer></script>
+    <script src="/static/js/compare.js?v=20" defer></script>
+    <script src="/static/js/periods.js?v=20" defer></script>
+    <script src="/static/js/forecast.js?v=20" defer></script>
 </head>
 
 <body>
@@ -78,6 +79,7 @@
         <button type="button" role="tab" data-screen="measurements" data-i18n="screen.measurements">Measurements</button>
         <button type="button" role="tab" data-screen="compare" data-i18n="screen.compare">Compare meters</button>
         <button type="button" role="tab" data-screen="periods" data-i18n="screen.periods">Compare periods</button>
+        <button type="button" role="tab" data-screen="forecast" data-i18n="screen.forecast">Forecast</button>
     </nav>
 
     <!-- ===== Measurements screen (top part) ===== -->
@@ -264,6 +266,34 @@
 
     </div>
 
+    <!-- ===== Forecast screen (top part); filled by forecast.js ===== -->
+    <div id="forecastTop" hidden>
+
+    <section class="page-heading">
+        <div>
+            <h2 data-i18n="forecast.title">Forecast</h2>
+            <p data-i18n="forecast.subtitle">Predicted power and power quality for the coming days (LightGBM model)</p>
+        </div>
+
+        <div class="selection">
+            <div class="control-group">
+                <label for="forecastMeter" data-i18n="selection.meter">Measurement point</label>
+                <select id="forecastMeter"></select>
+            </div>
+
+            <div class="control-group">
+                <span data-i18n="compare.measurement">Measurement</span>
+                <div id="forecastTargetGroup" class="segmented" role="group" data-i18n-aria="compare.measurement">
+                    <button type="button" data-target="p_total_w"></button>
+                    <button type="button" data-target="pf_total"></button>
+                    <button type="button" data-target="thd_i_n_pct"></button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    </div>
+
     <!-- Time range (shared by the measurements and compare-meters screens): last hours, length (day, week, month, all, custom), arrows, day buttons -->
     <section id="rangeSection" class="day-navigation">
         <div class="day-navigation-header">
@@ -403,6 +433,30 @@
 
         <div class="chart-footer">
             <div id="periodsStatus" class="chart-status"></div>
+            <div class="zoom-hint" data-i18n="zoom.hint"></div>
+        </div>
+    </section>
+
+    <!-- Chart of the forecast screen: one line for the selected meter and measurement -->
+    <section id="forecastChartCard" class="chart-card" hidden>
+        <div class="chart-heading">
+            <div>
+                <h3 id="forecastChartTitle"></h3>
+                <p id="forecastChartSubtitle"></p>
+            </div>
+
+            <div class="chart-tools">
+                <button type="button" id="forecastResetZoom" class="nav-button" hidden data-i18n="zoom.reset">Reset zoom</button>
+                <span id="forecastUnitLabel" class="unit-label">--</span>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="forecastCanvas"></canvas>
+        </div>
+
+        <div class="chart-footer">
+            <div id="forecastStatus" class="chart-status"></div>
             <div class="zoom-hint" data-i18n="zoom.hint"></div>
         </div>
     </section>

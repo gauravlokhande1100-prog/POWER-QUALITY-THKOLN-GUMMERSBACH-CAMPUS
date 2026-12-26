@@ -9,6 +9,12 @@ __pycache__/
 *.sqlite3
 data/raw/
 
+# forecast/: regenerable cache and outputs, not source
+forecast/*.parquet
+forecast/forecast.csv
+forecast/*.log
+forecast/daily_forecast_log.txt
+
 # Editor and system files
 .vscode/
 Thumbs.db

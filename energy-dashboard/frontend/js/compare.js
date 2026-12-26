@@ -651,8 +651,8 @@ async function openCompare() {
 }
 
 
-// Screens: "measurements", "compare" (this file) and "periods" (periods.js)
-const SCREENS = ["measurements", "compare", "periods"];
+// Screens: "measurements", "compare" (this file), "periods" (periods.js) and "forecast" (forecast.js)
+const SCREENS = ["measurements", "compare", "periods", "forecast"];
 
 function showScreen(screen) {
     if (!SCREENS.includes(screen)) screen = "measurements";
@@ -672,8 +672,8 @@ function showScreen(screen) {
         document.getElementById(`${name}ChartCard`).hidden = name !== screen;
     });
 
-    // The compare-periods screen picks its periods itself
-    document.getElementById("rangeSection").hidden = screen === "periods";
+    // The compare-periods and forecast screens pick their own time range
+    document.getElementById("rangeSection").hidden = screen === "periods" || screen === "forecast";
 
     // Keep the screen in the address, so a reload or a shared link opens it again
     history.replaceState(null, "", screen === "measurements"
@@ -684,6 +684,8 @@ function showScreen(screen) {
         openCompare();
     } else if (screen === "periods") {
         openPeriods();
+    } else if (screen === "forecast") {
+        openForecast();
     } else if (meterSelect.value) {
         loadParameters(meterSelect.value);
     }

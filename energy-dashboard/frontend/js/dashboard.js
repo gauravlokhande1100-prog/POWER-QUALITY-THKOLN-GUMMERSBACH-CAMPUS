@@ -1371,6 +1371,8 @@ async function checkForUpdates() {
         await refreshComparison();
     } else if (currentScreen === "periods") {
         await refreshPeriods();
+    } else if (currentScreen === "forecast") {
+        await refreshForecast();
     } else if (meterSelect.value) {
         await loadParameters(meterSelect.value);
     }
@@ -1488,6 +1490,11 @@ function setLanguage(language) {
     if (currentScreen === "periods") {
         renderPeriodControls();
         renderPeriods();
+    }
+
+    if (currentScreen === "forecast") {
+        renderForecastTargetGroup();
+        renderForecastChart();
     }
 
     if (availableParameters.length > 0) {

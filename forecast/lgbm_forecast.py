@@ -1,4 +1,4 @@
-"""LightGBM day-ahead forecast for power (p_total_w) and power quality
+"""LightGBM multi-day-ahead forecast for power (p_total_w) and power quality
 (pf_total, thd_i_n_pct), trained on the cleaned hourly table from
 data_pipeline.py.
 
@@ -7,7 +7,7 @@ last week, compare against the same-hour/same-day-type baseline (task 4),
 and report a peak forecast.
 
 Usage:
-    python lgbm_forecast.py [hourly_dataset.parquet] [--test-days 7]
+    python lgbm_forecast.py [hourly_dataset.parquet] [--test-days 7] [--horizon-days 7]
 """
 
 from __future__ import annotations
@@ -172,54 +172,79 @@ def daily_peak_comparison(test_pred: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values(["meter", "local_date"]).reset_index(drop=True)
 
 
-def forecast_next_day(
-    dataset: pd.DataFrame, models: dict[str, lgb.Booster], feature_cols: list[str], targets: list[str] = TARGETS
+def forecast_horizon(
+    dataset: pd.DataFrame, models: dict[str, lgb.Booster], targets: list[str] = TARGETS, horizon_days: int = 7
 ) -> pd.DataFrame:
-    """Build tomorrow's 24-hour feature rows from the full dataset and predict each target."""
-    full_table, _ = build_feature_table(dataset, targets)
+    """Forecast `horizon_days` days ahead, one day at a time, for every meter.
 
-    # The archive is UTC-aligned, so its last UTC hour (23:00) falls on
-    # 00:00 of the *next* Berlin calendar day. That date has only one hour
-    # of real data, so a naive max() would treat it as "today" and forecast
-    # one day too far ahead. Use the last local day with a near-complete set
-    # of hours instead.
-    one_meter = full_table[full_table["meter"] == full_table["meter"].iloc[0]]
+    The archive is UTC-aligned, so its last UTC hour (23:00) falls on 00:00
+    of the *next* Berlin calendar day. That date has only one hour of real
+    data, so a naive max() would treat it as "today" and forecast one day
+    too far ahead. Use the last local day with a near-complete set of hours
+    as the anchor instead.
+
+    A day-ahead model's lag features (24h/48h/72h) are all real history for
+    the first forecast day, same as a single day-ahead forecast. From the
+    second day on, those lags would reach into hours that don't exist yet,
+    so each day's predictions are folded back into the series as if they
+    were real before the next day's features are built. lag168 (one week
+    back) always reaches a real day within a 7-day horizon, so only the
+    shorter lags ever see predicted values.
+    """
+    one_meter = dataset[dataset["meter"] == dataset["meter"].iloc[0]]
     hours_per_local_date = one_meter.groupby(one_meter["time_berlin"].dt.date).size()
     complete_dates = hours_per_local_date[hours_per_local_date >= 20].index
     last_local_date = max(complete_dates)
-    forecast_date = last_local_date + pd.Timedelta(days=1)
 
     meters = dataset["meter"].unique()
-    hours = pd.date_range(
-        pd.Timestamp(forecast_date, tz="Europe/Berlin"), periods=24, freq="1h"
-    )
-    future_rows = pd.DataFrame(
-        [{"meter": meter, "time_berlin": hour} for meter in meters for hour in hours]
-    )
-    future_rows["time_berlin"] = pd.to_datetime(future_rows["time_berlin"])
-    future_rows["time_utc"] = future_rows["time_berlin"].dt.tz_convert("UTC")
-    for target in targets:
-        future_rows[target] = np.nan
-    future_rows["coverage"] = np.nan
+    base_cols = ["meter", "time_utc", "time_berlin", *targets, "coverage"]
+    combined = dataset[base_cols].copy()
+    predictions = []
 
-    # dataset may already contain a real (non-NaN) row for the forecast
-    # day's first hour, since a UTC-aligned archive's last hour (23:00 UTC)
-    # falls on 00:00 of the next Berlin day. Keep that real row over the
-    # NaN placeholder so each (meter, hour) appears exactly once.
-    combined = pd.concat([dataset, future_rows], ignore_index=True)
-    combined = combined.drop_duplicates(subset=["meter", "time_utc"], keep="first")
-    combined, feature_cols = build_feature_table(combined, targets)
-    future_features = combined[combined["time_berlin"] >= hours[0]]
+    for day_offset in range(1, horizon_days + 1):
+        forecast_date = last_local_date + pd.Timedelta(days=day_offset)
+        hours = pd.date_range(pd.Timestamp(forecast_date, tz="Europe/Berlin"), periods=24, freq="1h")
 
-    predicted = predict(models, future_features, feature_cols)
-    keep = ["meter", "time_utc", "time_berlin"] + [f"{t}_pred" for t in targets if f"{t}_pred" in predicted]
-    return predicted[keep].sort_values(["meter", "time_utc"]).reset_index(drop=True)
+        future_rows = pd.DataFrame(
+            [{"meter": meter, "time_berlin": hour} for meter in meters for hour in hours]
+        )
+        future_rows["time_berlin"] = pd.to_datetime(future_rows["time_berlin"])
+        future_rows["time_utc"] = future_rows["time_berlin"].dt.tz_convert("UTC")
+        for target in targets:
+            future_rows[target] = np.nan
+        future_rows["coverage"] = np.nan
+
+        # dataset may already contain a real (non-NaN) row for the first
+        # forecast day's first hour, since a UTC-aligned archive's last
+        # hour (23:00 UTC) falls on 00:00 of the next Berlin day. Keep that
+        # real row over the NaN placeholder so each (meter, hour) appears
+        # exactly once.
+        combined = pd.concat([combined, future_rows], ignore_index=True)
+        combined = combined.drop_duplicates(subset=["meter", "time_utc"], keep="first")
+
+        featured, feature_cols = build_feature_table(combined, targets)
+        day_rows = featured[(featured["time_berlin"] >= hours[0]) & (featured["time_berlin"] <= hours[-1])]
+
+        predicted = predict(models, day_rows, feature_cols)
+        pred_cols = [f"{t}_pred" for t in targets if f"{t}_pred" in predicted]
+        predictions.append(predicted[["meter", "time_utc", "time_berlin"] + pred_cols].copy())
+
+        updates = predicted.set_index(["meter", "time_utc"])[pred_cols].rename(
+            columns=lambda c: c.removesuffix("_pred")
+        )
+        combined = combined.set_index(["meter", "time_utc"])
+        combined.update(updates)
+        combined = combined.reset_index()[base_cols]
+
+    result = pd.concat(predictions, ignore_index=True)
+    return result.sort_values(["meter", "time_utc"]).reset_index(drop=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", nargs="?", default="hourly_dataset.parquet")
     parser.add_argument("--test-days", type=int, default=7)
+    parser.add_argument("--horizon-days", type=int, default=7)
     args = parser.parse_args()
 
     dataset = pd.read_parquet(args.dataset)
@@ -256,10 +281,10 @@ def main() -> None:
     print("\n=== Daily peak check (held-out week) ===")
     print(peaks.to_string(index=False))
 
-    forecast = forecast_next_day(dataset, models, feature_cols)
-    forecast_path = Path("next_day_forecast.csv")
+    forecast = forecast_horizon(dataset, models, targets=TARGETS, horizon_days=args.horizon_days)
+    forecast_path = Path("forecast.csv")
     forecast.to_csv(forecast_path, index=False)
-    print(f"\nWrote next-day forecast ({len(forecast)} rows) to {forecast_path}")
+    print(f"\nWrote {args.horizon_days}-day forecast ({len(forecast)} rows) to {forecast_path}")
 
 
 if __name__ == "__main__":

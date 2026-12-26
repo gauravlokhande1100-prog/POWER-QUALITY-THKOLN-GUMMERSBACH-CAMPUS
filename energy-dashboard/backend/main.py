@@ -10,6 +10,7 @@ Start it from the backend folder:
 """
 
 import asyncio
+import csv
 import logging
 import re
 import sqlite3
@@ -23,7 +24,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from config import FRONTEND_DIR, IMPORT_INTERVAL_MINUTES, TARGET_DB, TIMEZONE
+from config import FORECAST_CSV, FRONTEND_DIR, IMPORT_INTERVAL_MINUTES, TARGET_DB, TIMEZONE
 from data_loader import run_import
 
 
@@ -702,6 +703,61 @@ def get_harmonics(
         "timestamps": timestamps,
         "phases": phases,
         "summary": summary
+    }
+
+
+# ==========================================
+# API: forecast
+# ==========================================
+
+# Targets predicted by forecast/lgbm_forecast.py, in forecast/forecast.csv
+FORECAST_TARGETS = ["p_total_w", "pf_total", "thd_i_n_pct"]
+
+
+def _load_forecast():
+    """Rows of forecast/forecast.csv, grouped by meter and sorted by time."""
+
+    by_meter = {}
+
+    with open(FORECAST_CSV, newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            point = {"ts": int(datetime.fromisoformat(row["time_utc"]).timestamp())}
+
+            for target in FORECAST_TARGETS:
+                value = row.get(f"{target}_pred")
+                if value not in (None, ""):
+                    point[target] = float(value)
+
+            by_meter.setdefault(row["meter"], []).append(point)
+
+    for rows in by_meter.values():
+        rows.sort(key=lambda row: row["ts"])
+
+    return by_meter
+
+
+@app.get("/api/forecast")
+def get_forecast(meter: str):
+    """Predicted p_total_w, pf_total and thd_i_n_pct for the coming days.
+
+    Written by forecast/lgbm_forecast.py to forecast/forecast.csv, outside
+    this dashboard's own import pipeline; `generated_at` is that file's own
+    modification time, not an import timestamp.
+    """
+
+    if not FORECAST_CSV.exists():
+        raise HTTPException(
+            status_code=503,
+            detail="No forecast file yet. Run forecast/lgbm_forecast.py to create forecast/forecast.csv."
+        )
+
+    by_meter = cached(("forecast", FORECAST_CSV.stat().st_mtime), _load_forecast)
+
+    return {
+        "meter": meter,
+        "generated_at": datetime.fromtimestamp(FORECAST_CSV.stat().st_mtime, timezone.utc).isoformat(),
+        "targets": FORECAST_TARGETS,
+        "points": by_meter.get(meter, [])
     }
 
 
