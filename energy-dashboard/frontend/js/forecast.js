@@ -1,6 +1,6 @@
 // ==========================================
 // Forecast screen: predicted power and power-quality values for one meter,
-// for the coming days (forecast/lgbm_forecast.py, served as forecast.csv by
+// for the coming days (forecast/scripts/lgbm_forecast.py, served as forecast.csv by
 // /api/forecast). Loaded after compare.js (reuses its screen-switching) and
 // periods.js.
 // ==========================================

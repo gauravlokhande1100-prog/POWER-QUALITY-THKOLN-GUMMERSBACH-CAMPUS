@@ -46,7 +46,7 @@ const TEXTS = {
         "forecast.chartHint": "Predicted hourly values for the selected measurement point",
         "forecast.status": "{days}-day forecast · generated {generated}",
         "forecast.noMeter": "No measurement points available.",
-        "forecast.unavailable": "No forecast available yet. Run forecast/lgbm_forecast.py to create it.",
+        "forecast.unavailable": "No forecast available yet. Run forecast/scripts/lgbm_forecast.py to create it.",
 
         "periods.title": "Compare periods",
         "periods.subtitle": "One measurement at one measurement point, with several periods on top of each other",
@@ -234,7 +234,7 @@ const TEXTS = {
         "forecast.chartHint": "Vorhergesagte Stundenwerte für die gewählte Messstelle",
         "forecast.status": "{days}-Tage-Prognose · erstellt {generated}",
         "forecast.noMeter": "Keine Messstellen verfügbar.",
-        "forecast.unavailable": "Noch keine Prognose vorhanden. forecast/lgbm_forecast.py ausführen, um sie zu erzeugen.",
+        "forecast.unavailable": "Noch keine Prognose vorhanden. forecast/scripts/lgbm_forecast.py ausführen, um sie zu erzeugen.",
 
         "periods.title": "Zeiträume vergleichen",
         "periods.subtitle": "Eine Messgröße an einer Messstelle, mehrere Zeiträume übereinander",

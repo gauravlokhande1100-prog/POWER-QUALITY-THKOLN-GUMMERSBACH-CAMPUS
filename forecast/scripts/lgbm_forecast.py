@@ -6,8 +6,8 @@ Task 5: build the feature table, train on the first weeks, test on the
 last week, compare against the same-hour/same-day-type baseline (task 4),
 and report a peak forecast.
 
-Usage:
-    python lgbm_forecast.py [hourly_dataset.parquet] [--test-days 7] [--horizon-days 7]
+Usage (from the forecast/ folder, so forecast.csv lands next to scripts/):
+    python scripts\lgbm_forecast.py [hourly_dataset.parquet] [--test-days 7] [--horizon-days 7]
 """
 
 from __future__ import annotations

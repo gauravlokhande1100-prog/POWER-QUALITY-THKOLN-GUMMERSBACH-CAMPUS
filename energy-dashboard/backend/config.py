@@ -30,7 +30,7 @@ TARGET_DB = Path(os.getenv("ENERGY_DB", BASE_DIR / "data" / "energy.db"))
 # Static files of the dashboard
 FRONTEND_DIR = BASE_DIR / "frontend"
 
-# CSV written by forecast/lgbm_forecast.py: predicted p_total_w, pf_total
+# CSV written by forecast/scripts/lgbm_forecast.py: predicted p_total_w, pf_total
 # and thd_i_n_pct for the coming days, per meter
 FORECAST_CSV = BASE_DIR.parent / "forecast" / "forecast.csv"
 

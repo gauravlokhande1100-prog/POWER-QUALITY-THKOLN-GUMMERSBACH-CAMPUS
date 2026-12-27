@@ -710,7 +710,7 @@ def get_harmonics(
 # API: forecast
 # ==========================================
 
-# Targets predicted by forecast/lgbm_forecast.py, in forecast/forecast.csv
+# Targets predicted by forecast/scripts/lgbm_forecast.py, in forecast/forecast.csv
 FORECAST_TARGETS = ["p_total_w", "pf_total", "thd_i_n_pct"]
 
 
@@ -740,7 +740,7 @@ def _load_forecast():
 def get_forecast(meter: str):
     """Predicted p_total_w, pf_total and thd_i_n_pct for the coming days.
 
-    Written by forecast/lgbm_forecast.py to forecast/forecast.csv, outside
+    Written by forecast/scripts/lgbm_forecast.py to forecast/forecast.csv, outside
     this dashboard's own import pipeline; `generated_at` is that file's own
     modification time, not an import timestamp.
     """
@@ -748,7 +748,7 @@ def get_forecast(meter: str):
     if not FORECAST_CSV.exists():
         raise HTTPException(
             status_code=503,
-            detail="No forecast file yet. Run forecast/lgbm_forecast.py to create forecast/forecast.csv."
+            detail="No forecast file yet. Run forecast/scripts/lgbm_forecast.py to create forecast/forecast.csv."
         )
 
     by_meter = cached(("forecast", FORECAST_CSV.stat().st_mtime), _load_forecast)
