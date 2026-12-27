@@ -1,0 +1,11 @@
+# Local settings and passwords
+.env
+
+# Generated data (rebuilt by the import)
+data/
+results/
+
+# Python
+.venv/
+__pycache__/
+*.pyc

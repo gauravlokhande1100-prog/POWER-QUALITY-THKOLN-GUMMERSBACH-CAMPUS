@@ -1,0 +1,972 @@
+/* ==========================================
+   Energy dashboard styles
+   Sections follow the page from top to bottom;
+   responsive rules are collected at the end.
+   ========================================== */
+
+/* Light theme (default). The dark theme below overrides the same variables;
+   the chart colours (--chart-*, --total-line) are read by dashboard.js. */
+:root {
+    color-scheme: light;
+    --header: #142b4a;
+    --strong: #142b4a;
+    --blue: #2878c8;
+    --hover: #edf4fb;
+    --text: #1e293b;
+    --text-label: #475569;
+    --text-muted: #64748b;
+    --text-faint: #94a3b8;
+    --border: #d5deea;
+    --background: #f3f6fa;
+    --card: white;
+    --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    --control: white;
+    --control-subtle: #f7f9fb;
+    --unit-background: #eaf1fa;
+    --unit-text: #24558a;
+    --swatch-off: #cbd5e1;
+    --chart-text: #64748b;
+    --chart-grid: rgba(0, 0, 0, 0.08);
+    --total-line: #142b4a;
+    /* Meter colours of the compare screen, in this fixed order (colour-blind
+       checked; each meter keeps its colour when others are switched off) */
+    --meter-1: #257de0;
+    --meter-2: #f47230;
+    --meter-3: #00b894;
+    --meter-4: #f2a600;
+    --meter-5: #ee7fac;
+    --meter-6: #008a17;
+    --meter-7: #6a4ce2;
+    --meter-8: #ec4647;
+    --ok: #22c55e;
+    --warning: #f59e0b;
+    --error: #ef4444;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --header: #0d1726;
+    --strong: #e6edf5;
+    --blue: #3a8ee0;
+    --hover: #1f3550;
+    --text: #e2e8f0;
+    --text-label: #a9b6c8;
+    --text-muted: #94a3b8;
+    --text-faint: #64748b;
+    --border: #2a3a50;
+    --background: #0b1220;
+    --card: #151f2e;
+    --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    --control: #1c2838;
+    --control-subtle: #111a27;
+    --unit-background: #1f3550;
+    --unit-text: #9cc5f0;
+    --swatch-off: #475569;
+    --chart-text: #a9b6c8;
+    --chart-grid: rgba(255, 255, 255, 0.08);
+    --total-line: #e2e8f0;
+    --meter-1: #338ced;
+    --meter-2: #e76624;
+    --meter-3: #00a888;
+    --meter-4: #d28e05;
+    --meter-5: #e24d8b;
+    --meter-6: #0aac23;
+    --meter-7: #9887ef;
+    --meter-8: #eb6263;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--background);
+    color: var(--text);
+}
+
+[hidden] {
+    display: none !important;
+}
+
+
+/* ---------- Header ---------- */
+
+.header {
+    background: var(--header);
+    color: white;
+    padding: 24px 5%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.header h1 {
+    font-size: 25px;
+    font-weight: 600;
+}
+
+.header p {
+    color: #b8c8dc;
+    margin-top: 5px;
+}
+
+.header-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px 22px;
+}
+
+/* Light/dark switch; the icon shows the theme you switch to */
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 13px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 999px;
+    background: transparent;
+    color: white;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.theme-toggle:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.theme-toggle-icon {
+    font-size: 15px;
+    line-height: 1;
+}
+
+/* Language switch EN | DE; the active language is filled */
+.language-toggle {
+    display: inline-flex;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.language-toggle button {
+    border: none;
+    background: transparent;
+    color: #b8c8dc;
+    padding: 7px 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.language-toggle button:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.language-toggle button.active {
+    background: white;
+    color: var(--header);
+}
+
+/* Data status: green = up to date, orange = importing, red = problem */
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14px;
+}
+
+.status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ok);
+}
+
+.status.importing .status-dot {
+    background: var(--warning);
+    animation: status-pulse 1.2s ease-in-out infinite;
+}
+
+.status.error .status-dot,
+.status.offline .status-dot {
+    background: var(--error);
+}
+
+@keyframes status-pulse {
+    50% { opacity: 0.3; }
+}
+
+
+/* ---------- Layout and cards ---------- */
+
+.container {
+    max-width: 1500px;
+    margin: auto;
+    padding: 35px 5%;
+}
+
+.kpi-card,
+.day-navigation,
+.compare-summary,
+.chart-card {
+    background: var(--card);
+    border-radius: 12px;
+    box-shadow: var(--card-shadow);
+}
+
+footer {
+    margin-top: 30px;
+    color: var(--text-faint);
+    font-size: 12px;
+    text-align: center;
+}
+
+
+/* ---------- Screen tabs ---------- */
+
+.screen-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+}
+
+.screen-tabs button {
+    border: none;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -1px;
+    background: none;
+    padding: 10px 18px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.screen-tabs button:hover {
+    color: var(--text);
+}
+
+.screen-tabs button.active {
+    color: var(--strong);
+    border-bottom-color: var(--blue);
+}
+
+
+/* ---------- Page heading and selection ---------- */
+
+.page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 30px;
+    margin-bottom: 25px;
+}
+
+.page-heading h2 {
+    font-size: 25px;
+}
+
+.page-heading p {
+    color: var(--text-muted);
+    margin-top: 6px;
+}
+
+.selection {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(170px, 1fr));
+    gap: 16px;
+    flex: 0 1 760px;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.control-group label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-label);
+}
+
+select {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--control);
+    font-size: 0.95rem;
+    color: var(--text);
+}
+
+.control-group select {
+    width: 100%;
+}
+
+
+/* ---------- KPI cards ---------- */
+
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.kpi-card {
+    padding: 22px;
+}
+
+.kpi-label {
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+.kpi-value {
+    font-size: 27px;
+    margin: 13px 0 8px;
+    color: var(--strong);
+    overflow-wrap: anywhere;
+}
+
+.kpi-series {
+    font-size: 12px;
+    color: var(--text-faint);
+}
+
+
+/* ---------- Day navigation ---------- */
+
+.day-navigation {
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.day-navigation-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+.day-navigation-header h2 {
+    font-size: 18px;
+}
+
+.day-navigation-header {
+    flex-wrap: wrap;
+}
+
+.range-modes {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-right: auto;
+}
+
+.range-modes-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-label);
+}
+
+.range-modes-label + .segmented {
+    margin-right: 6px;
+}
+
+.custom-range {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.custom-range label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-label);
+}
+
+.custom-range input[type="datetime-local"] {
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--control);
+    color: var(--text);
+    font: inherit;
+    font-weight: normal;
+}
+
+.segmented button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.day-arrows {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    font-weight: 600;
+}
+
+.nav-button {
+    border: 1px solid var(--border);
+    background: var(--control);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.nav-button:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+.nav-button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.day-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.day-button {
+    padding: 10px 18px;
+    border: 1px solid var(--border);
+    background: var(--control-subtle);
+    color: var(--text);
+    border-radius: 8px;
+    cursor: pointer;
+    min-width: 90px;
+}
+
+.day-button:hover {
+    background: var(--hover);
+}
+
+.day-button.active {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: white;
+}
+
+.day-button .weekday {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.day-button .date {
+    display: block;
+    font-weight: 600;
+}
+
+
+/* ---------- Chart ---------- */
+
+.chart-card {
+    padding: 25px;
+}
+
+.chart-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+.chart-heading h3 {
+    font-size: 18px;
+}
+
+.chart-heading p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 5px;
+}
+
+.chart-tools {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.unit-label {
+    background: var(--unit-background);
+    color: var(--unit-text);
+    padding: 7px 13px;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.chart-container {
+    position: relative;
+    height: 400px;
+    width: 100%;
+}
+
+.chart-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 15px;
+}
+
+.chart-status {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.zoom-hint {
+    color: var(--text-faint);
+    font-size: 12px;
+}
+
+#resetZoom {
+    font-size: 13px;
+    padding: 6px 12px;
+}
+
+
+/* ---------- Line toggles (L1, L2, L3, N, Total) ---------- */
+
+.series-toggles {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.series-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--control);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+}
+
+.series-toggle:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+/* Colour of the line, set per button in JavaScript */
+.series-toggle .swatch {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--series-color);
+}
+
+.series-toggle.off {
+    color: var(--text-faint);
+    background: var(--control-subtle);
+}
+
+.series-toggle.off .swatch {
+    background: var(--swatch-off);
+}
+
+.series-toggle:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    text-decoration: line-through;
+}
+
+
+/* ---------- Harmonics controls ---------- */
+
+.harmonics-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: -8px 0 18px;
+}
+
+.harmonics-controls select {
+    padding: 7px 12px;
+    font-size: 13px;
+}
+
+.segmented {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.segmented button {
+    border: none;
+    background: var(--control);
+    padding: 7px 14px;
+    font-size: 13px;
+    color: var(--text-label);
+    cursor: pointer;
+}
+
+.segmented button + button {
+    border-left: 1px solid var(--border);
+}
+
+.segmented button:hover {
+    background: var(--hover);
+}
+
+.segmented button.active {
+    background: var(--blue);
+    color: white;
+}
+
+.time-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.time-picker input[type="range"] {
+    width: 220px;
+    accent-color: var(--blue);
+}
+
+.time-picker span {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    min-width: 44px;
+}
+
+
+/* ---------- Compare screen ---------- */
+
+.compare-selection {
+    grid-template-columns: repeat(2, minmax(170px, 1fr));
+    flex-basis: 520px;
+}
+
+.compare-summary {
+    padding: 22px 25px;
+    margin-bottom: 20px;
+}
+
+.compare-summary-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px 24px;
+    margin-bottom: 14px;
+}
+
+.compare-summary-header h3 {
+    font-size: 18px;
+}
+
+.compare-summary-header p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 5px;
+}
+
+.compare-meters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+.compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.compare-table th,
+.compare-table td {
+    padding: 11px 12px;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.compare-table th {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.compare-table td {
+    font-variant-numeric: tabular-nums;
+}
+
+.compare-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.compare-table th:first-child,
+.compare-table td:first-child,
+.compare-table .bar-cell,
+.compare-table .note-cell {
+    text-align: left;
+}
+
+.compare-table .meter-cell {
+    font-weight: 600;
+}
+
+.meter-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 8px;
+    background: var(--series-color);
+}
+
+.compare-table .bar-cell {
+    width: 24%;
+    min-width: 140px;
+}
+
+.bar-track {
+    height: 8px;
+}
+
+.bar-fill {
+    height: 100%;
+    min-width: 2px;
+    border-radius: 0 4px 4px 0;
+    background: var(--series-color);
+}
+
+.compare-table .note-cell {
+    color: var(--text-faint);
+    font-style: italic;
+}
+
+.compare-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.compare-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.compare-legend .swatch {
+    width: 16px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--series-color);
+}
+
+
+/* ---------- Compare-periods screen ---------- */
+
+.periods-modes {
+    margin-right: 0;
+}
+
+.period-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Quick selection and newest window: own rows below the header */
+.periods-presets {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    margin-bottom: 16px;
+}
+
+.preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.preset-chips button {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--control);
+    color: var(--text);
+    padding: 9px 18px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.preset-chips button:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+.preset-chips button.active {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: white;
+}
+
+.preset-chips button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.periods-hint {
+    font-size: 13px;
+    color: var(--text-faint);
+}
+
+.window-fields {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+}
+
+.period-cell input[type="date"],
+.period-cell input[type="datetime-local"] {
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--control);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+}
+
+.period-name {
+    font-weight: 600;
+}
+
+.period-name small {
+    display: block;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--text-faint);
+}
+
+.compare-table .remove-cell {
+    width: 1%;
+    text-align: center;
+}
+
+.remove-period {
+    border: none;
+    background: none;
+    color: var(--text-muted);
+    font-size: 18px;
+    line-height: 1;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.remove-period:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.remove-period:disabled {
+    visibility: hidden;
+}
+
+.add-period {
+    margin-top: 14px;
+    font-size: 13px;
+}
+
+.add-period:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+    .page-heading {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .selection {
+        flex-basis: auto;
+    }
+}
+
+@media (max-width: 900px) {
+    .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 700px) {
+    .selection,
+    .compare-selection {
+        grid-template-columns: 1fr;
+    }
+
+    .chart-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+    }
+
+    .chart-tools {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 600px) {
+    .header,
+    .day-navigation-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+    }
+
+    .kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .chart-container {
+        height: 300px;
+    }
+}

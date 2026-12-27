@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Energy Management Dashboard</title>
+
+    <!-- Apply the saved (or the system's) colour theme and language before the page is drawn -->
+    <script>
+        (function () {
+            let theme = null;
+            let language = null;
+            try {
+                theme = localStorage.getItem("theme");
+                language = localStorage.getItem("language");
+            } catch (e) {}
+            if (theme !== "light" && theme !== "dark") {
+                theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+            if (language !== "en" && language !== "de") {
+                language = (navigator.language || "").toLowerCase().startsWith("de") ? "de" : "en";
+            }
+            document.documentElement.dataset.theme = theme;
+            document.documentElement.lang = language;
+        })();
+    </script>
+
+    <!-- Raise ?v= after changing a file, so browsers load the new version -->
+    <link rel="stylesheet" href="/static/css/style.css?v=19">
+
+    <!-- Chart.js with the zoom plugin (Hammer.js handles dragging and pinching) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2"></script>
+
+    <!-- Order matters: i18n.js (texts), harmonics.js, dashboard.js (uses both), compare.js, periods.js, forecast.js -->
+    <script src="/static/js/i18n.js?v=20" defer></script>
+    <script src="/static/js/harmonics.js?v=20" defer></script>
+    <script src="/static/js/dashboard.js?v=20" defer></script>
+    <script src="/static/js/compare.js?v=20" defer></script>
+    <script src="/static/js/periods.js?v=20" defer></script>
+    <script src="/static/js/forecast.js?v=20" defer></script>
+</head>
+
+<body>
+
+<!-- Fixed texts (data-i18n) are filled from js/i18n.js in the selected language;
+     texts that change while the page runs are set by dashboard.js -->
+
+<header class="header">
+    <div>
+        <h1 data-i18n="header.title">Energy Management</h1>
+        <p data-i18n="header.subtitle">Campus Power Monitoring</p>
+    </div>
+
+    <div class="header-tools">
+        <div class="status" id="dataStatus">
+            <span class="status-dot"></span>
+            <span id="dataStatusText"></span>
+        </div>
+
+        <div id="languageToggle" class="language-toggle" role="group" data-i18n-aria="language.label">
+            <button type="button" data-language="en" lang="en" title="English">EN</button>
+            <button type="button" data-language="de" lang="de" title="Deutsch">DE</button>
+        </div>
+
+        <button type="button" id="themeToggle" class="theme-toggle">
+            <span class="theme-toggle-icon" aria-hidden="true"></span>
+            <span class="theme-toggle-text"></span>
+        </button>
+    </div>
+</header>
+
+<main class="container">
+
+    <!-- Screens: one meter in detail, or several meters compared -->
+    <nav id="screenTabs" class="screen-tabs" role="tablist" data-i18n-aria="screen.group">
+        <button type="button" role="tab" data-screen="measurements" data-i18n="screen.measurements">Measurements</button>
+        <button type="button" role="tab" data-screen="compare" data-i18n="screen.compare">Compare meters</button>
+        <button type="button" role="tab" data-screen="periods" data-i18n="screen.periods">Compare periods</button>
+        <button type="button" role="tab" data-screen="forecast" data-i18n="screen.forecast">Forecast</button>
+    </nav>
+
+    <!-- ===== Measurements screen (top part) ===== -->
+    <div id="measurementsTop">
+
+    <!-- Selection: meter, category, measurement -->
+    <section class="page-heading">
+        <div>
+            <h2 data-i18n="selection.title">Measurements</h2>
+            <p data-i18n="selection.subtitle">Phase-resolved overview of the selected measurement</p>
+        </div>
+
+        <div class="selection">
+            <div class="control-group">
+                <label for="meterSelect" data-i18n="selection.meter">Measurement point</label>
+                <select id="meterSelect">
+                    <option value=""></option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="categorySelect" data-i18n="selection.category">Measurement category</label>
+                <!-- Options are created from MEASUREMENTS in dashboard.js -->
+                <select id="categorySelect"></select>
+            </div>
+
+            <div class="control-group">
+                <label for="measurementSelect" data-i18n="selection.measurement">Measurement</label>
+                <select id="measurementSelect">
+                    <option value=""></option>
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <!-- KPI cards; labels and values are set by setKpis() in dashboard.js -->
+    <section class="kpi-grid">
+        <div class="kpi-card">
+            <p class="kpi-label">--</p>
+            <h2 class="kpi-value">--</h2>
+            <span class="kpi-series"></span>
+        </div>
+
+        <div class="kpi-card">
+            <p class="kpi-label">--</p>
+            <h2 class="kpi-value">--</h2>
+            <span class="kpi-series"></span>
+        </div>
+
+        <div class="kpi-card">
+            <p class="kpi-label">--</p>
+            <h2 class="kpi-value">--</h2>
+            <span class="kpi-series"></span>
+        </div>
+
+        <div class="kpi-card">
+            <p class="kpi-label">--</p>
+            <h2 class="kpi-value">--</h2>
+            <span class="kpi-series"></span>
+        </div>
+    </section>
+
+    </div>
+
+    <!-- ===== Compare screen (top part); filled by compare.js ===== -->
+    <div id="compareTop" hidden>
+
+    <section class="page-heading">
+        <div>
+            <h2 data-i18n="compare.title">Compare meters</h2>
+            <p data-i18n="compare.subtitle">One measurement at several measurement points, in the same time range</p>
+        </div>
+
+        <div class="selection compare-selection">
+            <div class="control-group">
+                <label for="compareMeasurement" data-i18n="compare.measurement">Measurement</label>
+                <select id="compareMeasurement"></select>
+            </div>
+
+            <div class="control-group">
+                <label for="comparePhase" data-i18n="compare.phase">Phase</label>
+                <select id="comparePhase"></select>
+            </div>
+        </div>
+    </section>
+
+    <!-- Meters to compare and a table with their values over the period -->
+    <section class="compare-summary">
+        <div class="compare-summary-header">
+            <div>
+                <h3 data-i18n="compare.summary">Summary</h3>
+                <p id="compareSummaryNote"></p>
+            </div>
+
+            <div class="compare-meters">
+                <span class="range-modes-label" data-i18n="compare.meters">Measurement points</span>
+                <div id="compareMeterToggles" class="series-toggles"></div>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table id="compareTable" class="compare-table">
+                <thead></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    </div>
+
+    <!-- ===== Compare-periods screen (top part); filled by periods.js ===== -->
+    <div id="periodsTop" hidden>
+
+    <section class="page-heading">
+        <div>
+            <h2 data-i18n="periods.title">Compare periods</h2>
+            <p data-i18n="periods.subtitle">One measurement at one measurement point, with several periods on top of each other</p>
+        </div>
+
+        <div class="selection">
+            <div class="control-group">
+                <label for="periodsMeter" data-i18n="selection.meter">Measurement point</label>
+                <select id="periodsMeter"></select>
+            </div>
+
+            <div class="control-group">
+                <label for="periodsMeasurement" data-i18n="compare.measurement">Measurement</label>
+                <select id="periodsMeasurement"></select>
+            </div>
+
+            <div class="control-group">
+                <label for="periodsPhase" data-i18n="compare.phase">Phase</label>
+                <select id="periodsPhase"></select>
+            </div>
+        </div>
+    </section>
+
+    <!-- Period length, quick selection, and one table row per period -->
+    <section class="compare-summary">
+        <div class="compare-summary-header">
+            <div>
+                <h3 data-i18n="periods.summary">Periods</h3>
+                <p id="periodsSummaryNote"></p>
+            </div>
+
+            <div class="range-modes periods-modes">
+                <span class="range-modes-label" data-i18n="periods.length">Length</span>
+                <div id="periodLengthGroup" class="segmented" role="group" data-i18n-aria="periods.length">
+                    <button type="button" data-length="day" data-i18n="range.day">Day</button>
+                    <button type="button" data-length="week" data-i18n="range.week">Week</button>
+                    <button type="button" data-length="month" data-i18n="range.month">Month</button>
+                    <button type="button" data-length="custom" data-i18n="range.custom">Custom</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Custom windows only: the newest window of 1 ... 24 hours -->
+        <div id="periodWindowRow" class="periods-presets" hidden>
+            <span class="range-modes-label" data-i18n="periods.window">Newest window</span>
+            <div id="periodWindowGroup" class="segmented" role="group" data-i18n-aria="periods.window">
+                <button type="button" data-hours="1">1 h</button>
+                <button type="button" data-hours="3">3 h</button>
+                <button type="button" data-hours="6">6 h</button>
+                <button type="button" data-hours="12">12 h</button>
+                <button type="button" data-hours="24">24 h</button>
+            </div>
+            <span class="periods-hint" data-i18n="periods.windowHint">or set start and end of each window in the table</span>
+        </div>
+
+        <div class="periods-presets">
+            <span class="range-modes-label" data-i18n="periods.presets">Quick selection</span>
+            <div id="periodPresetGroup" class="preset-chips" role="group" data-i18n-aria="periods.presets"></div>
+        </div>
+
+        <div class="table-wrap">
+            <table id="periodsTable" class="compare-table">
+                <thead></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <button type="button" id="addPeriod" class="nav-button add-period" data-i18n="periods.add">+ Add period</button>
+    </section>
+
+    </div>
+
+    <!-- ===== Forecast screen (top part); filled by forecast.js ===== -->
+    <div id="forecastTop" hidden>
+
+    <section class="page-heading">
+        <div>
+            <h2 data-i18n="forecast.title">Forecast</h2>
+            <p data-i18n="forecast.subtitle">Predicted power and power quality for the coming days (LightGBM model)</p>
+        </div>
+
+        <div class="selection">
+            <div class="control-group">
+                <label for="forecastMeter" data-i18n="selection.meter">Measurement point</label>
+                <select id="forecastMeter"></select>
+            </div>
+
+            <div class="control-group">
+                <span data-i18n="compare.measurement">Measurement</span>
+                <div id="forecastTargetGroup" class="segmented" role="group" data-i18n-aria="compare.measurement">
+                    <button type="button" data-target="p_total_w"></button>
+                    <button type="button" data-target="pf_total"></button>
+                    <button type="button" data-target="thd_i_n_pct"></button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    </div>
+
+    <!-- Time range (shared by the measurements and compare-meters screens): last hours, length (day, week, month, all, custom), arrows, day buttons -->
+    <section id="rangeSection" class="day-navigation">
+        <div class="day-navigation-header">
+            <h2 data-i18n="range.title">Time range</h2>
+
+            <div class="range-modes">
+                <span class="range-modes-label" data-i18n="range.last">Last</span>
+                <div id="rangeHoursGroup" class="segmented" role="group" data-i18n-aria="range.hoursGroup">
+                    <button type="button" data-hours="1">1 h</button>
+                    <button type="button" data-hours="3">3 h</button>
+                    <button type="button" data-hours="6">6 h</button>
+                    <button type="button" data-hours="12">12 h</button>
+                </div>
+
+                <div id="rangeModeGroup" class="segmented" role="group" data-i18n-aria="range.group">
+                    <button type="button" data-mode="day" data-i18n="range.day">Day</button>
+                    <button type="button" data-mode="week" data-i18n="range.week">Week</button>
+                    <button type="button" data-mode="month" data-i18n="range.month">Month</button>
+                    <button type="button" data-mode="all" data-i18n="range.all">All</button>
+                    <button type="button" data-mode="custom" data-i18n="range.custom">Custom</button>
+                </div>
+            </div>
+
+            <div id="customRange" class="custom-range" hidden>
+                <label><span data-i18n="range.from">From</span> <input type="datetime-local" id="rangeFrom" step="60"></label>
+                <label><span data-i18n="range.to">To</span> <input type="datetime-local" id="rangeTo" step="60"></label>
+            </div>
+
+            <div class="day-arrows">
+                <button id="previousRange" class="nav-button" data-i18n-aria="range.previous">&#10094;</button>
+                <span id="selectedRangeLabel"></span>
+                <button id="nextRange" class="nav-button" data-i18n-aria="range.next">&#10095;</button>
+            </div>
+        </div>
+
+        <div id="dayButtons" class="day-buttons"></div>
+    </section>
+
+    <!-- Chart of the measurements screen -->
+    <section id="measurementsChartCard" class="chart-card">
+        <div class="chart-heading">
+            <div>
+                <h3 id="chartTitle"></h3>
+                <p id="chartSubtitle"></p>
+            </div>
+
+            <div class="chart-tools">
+                <div id="seriesToggles" class="series-toggles"></div>
+                <button type="button" id="resetZoom" class="nav-button" hidden data-i18n="zoom.reset">Reset zoom</button>
+                <span id="unitLabel" class="unit-label">--</span>
+            </div>
+        </div>
+
+        <!-- Only shown for harmonics -->
+        <div id="harmonicsControls" class="harmonics-controls" hidden>
+            <div id="harmonicsViewGroup" class="segmented" role="group" data-i18n-aria="harm.viewGroup">
+                <button type="button" data-view="avg" class="active" data-i18n="harm.avg">Daily average</button>
+                <button type="button" data-view="max" data-i18n="harm.max">Daily maximum</button>
+                <button type="button" data-view="time" data-i18n="harm.time">At time</button>
+            </div>
+
+            <div id="harmonicsTimePicker" class="time-picker" hidden>
+                <input type="range" id="harmonicsTime" min="0" max="143" step="1" value="0"
+                       data-i18n-aria="harm.timeOfDay">
+                <span id="harmonicsTimeLabel">--:--</span>
+            </div>
+
+            <select id="harmonicsScale" data-i18n-aria="harm.scale">
+                <option value="pct" data-i18n="harm.scalePct">% of fundamental</option>
+                <option value="abs" data-i18n="harm.scaleAbs">Absolute (V / A)</option>
+            </select>
+
+            <select id="harmonicsRange" data-i18n-aria="harm.orders">
+                <option value="25" data-i18n="harm.range" data-i18n-n="25">Orders 2–25</option>
+                <option value="40" data-i18n="harm.range" data-i18n-n="40">Orders 2–40</option>
+                <option value="64" data-i18n="harm.range" data-i18n-n="64">Orders 2–64</option>
+            </select>
+
+            <button type="button" id="harmonicsBack" class="nav-button" hidden>
+                &#10094; <span data-i18n="harm.back">Back to spectrum</span>
+            </button>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="chartCanvas"></canvas>
+        </div>
+
+        <div class="chart-footer">
+            <div id="chartStatus" class="chart-status"></div>
+            <div class="zoom-hint" data-i18n="zoom.hint"></div>
+        </div>
+    </section>
+
+    <!-- Chart of the compare screen: one line per meter -->
+    <section id="compareChartCard" class="chart-card" hidden>
+        <div class="chart-heading">
+            <div>
+                <h3 id="compareChartTitle"></h3>
+                <p id="compareChartSubtitle"></p>
+            </div>
+
+            <div class="chart-tools">
+                <div id="compareLegend" class="compare-legend"></div>
+                <button type="button" id="compareResetZoom" class="nav-button" hidden data-i18n="zoom.reset">Reset zoom</button>
+                <span id="compareUnitLabel" class="unit-label">--</span>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="compareCanvas"></canvas>
+        </div>
+
+        <div class="chart-footer">
+            <div id="compareStatus" class="chart-status"></div>
+            <div class="zoom-hint" data-i18n="zoom.hint"></div>
+        </div>
+    </section>
+
+    <!-- Chart of the compare-periods screen: one line per period -->
+    <section id="periodsChartCard" class="chart-card" hidden>
+        <div class="chart-heading">
+            <div>
+                <h3 id="periodsChartTitle"></h3>
+                <p id="periodsChartSubtitle"></p>
+            </div>
+
+            <div class="chart-tools">
+                <div id="periodsLegend" class="compare-legend"></div>
+                <button type="button" id="periodsResetZoom" class="nav-button" hidden data-i18n="zoom.reset">Reset zoom</button>
+                <span id="periodsUnitLabel" class="unit-label">--</span>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="periodsCanvas"></canvas>
+        </div>
+
+        <div class="chart-footer">
+            <div id="periodsStatus" class="chart-status"></div>
+            <div class="zoom-hint" data-i18n="zoom.hint"></div>
+        </div>
+    </section>
+
+    <!-- Chart of the forecast screen: one line for the selected meter and measurement -->
+    <section id="forecastChartCard" class="chart-card" hidden>
+        <div class="chart-heading">
+            <div>
+                <h3 id="forecastChartTitle"></h3>
+                <p id="forecastChartSubtitle"></p>
+            </div>
+
+            <div class="chart-tools">
+                <button type="button" id="forecastResetZoom" class="nav-button" hidden data-i18n="zoom.reset">Reset zoom</button>
+                <span id="forecastUnitLabel" class="unit-label">--</span>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="forecastCanvas"></canvas>
+        </div>
+
+        <div class="chart-footer">
+            <div id="forecastStatus" class="chart-status"></div>
+            <div class="zoom-hint" data-i18n="zoom.hint"></div>
+        </div>
+    </section>
+
+    <footer data-i18n="footer">
+        Energy Management Dashboard | Campus Power Quality
+    </footer>
+
+</main>
+
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Energy dashboard (backend/ and frontend/)
+fastapi
+uvicorn
+python-dotenv
+tzdata            # time zone data for Europe/Berlin on Windows
+
+# Sciebo access benchmark (benchmark.py, dashboard.py)
+requests
+pandas
+plotly
+streamlit
+streamlit-autorefresh
